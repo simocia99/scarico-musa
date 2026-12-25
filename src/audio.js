@@ -1,6 +1,5 @@
 // ---------------------------------------------------------------- suono: legge le onde calcolate al terminale e le suona al regime voluto
-// Lo stesso codice gira nell'AudioWorklet o, se manca, in uno ScriptProcessor.
-const SYNTH = `
+// La stessa classe gira nell'AudioWorklet o, dove non e' permesso, in uno ScriptProcessor.
 class Synth{
  constructor(sr,d){this.sr=sr;this.t=d.t;this.rpms=d.rpm;this.phase=0;this.r=[Math.random(),Math.random()];this.rpm=820;this.load=0;this.g=0;this.w=[1,0,0];this.T={rpm:820,load:0,g:0,w:[1,0,0]};this.n1=this.n2=this.n3=0;this.hp=0;this.hx=0;this.gp=0;this.gx=0;this.ha=Math.exp(-2*Math.PI*30/sr);this.lv=0;this.cnt=0;this.seed=12345;}
  set(m){Object.assign(this.T,m);}
@@ -14,16 +13,16 @@ class Synth{
    this.seed=(this.seed*1664525+1013904223)|0;const wn=this.seed/2147483648;this.n1+=(wn-this.n1)*.42;this.n2+=(this.n1-this.n2)*.045;this.n3+=((this.n1-this.n2)-this.n3)*.55;
    y=(y+this.n3*nz*2.6)*this.g;const h=y-this.hx+this.ha*this.hp;this.hx=y;this.hp=h;const h2=h-this.gx+this.ha*this.gp;this.gx=h;this.gp=h2;y=h2;const m=Math.abs(y);if(m>peak)peak=m;if(m>.72){const e=(m-.72)/.28;y=Math.sign(y)*(.72+.28*Math.tanh(e));}out[s]=y;}
   this.lv=Math.max(peak,this.lv*.9);}
-}`;
+}
 class Sound {
   constructor(pack, core) { this.p = pack; this.core = core; this.on = false; this.vol = .8; this.cabin = false; }
   // Volume: la differenza fra gli scarichi e' conservata al 70%, quella fra minimo e massimo regime e' ridotta, altrimenti il minimo sparirebbe
   tables() { const { h, a } = this.p, t = {}, cv = this.core.curves, lev = (c, l, r) => cv[c][l].find(q => q.rpm === r).dBt; for (const k in h.t) { const [c, l, r] = k.split('_'), q = h.t[k], me = lev(c, l, +r), st = lev('stock', l, +r), d = Float32Array.from(a[k], v => v / 32000 * q.pk), ha = Math.exp(-TAU * 30 / h.ft); let x = 0, y = 0, y2 = 0, e = 0; for (let j = 0; j < 2; j++) for (const v of d) { const z = v - x + ha * y; x = v; const z2 = z - y + ha * y2; y = z; y2 = z2; if (j) e += z2 * z2; }
       const rms = Math.sqrt(e / d.length), G = Math.min(10 ** ((.7 * me - .4 * st - 41 - 12.5 - me) / 20) / 2e-5, .25 / rms); t[k] = { M: q.M, n: q.n, d, e: a[k + 'e'], k: G, nk: 2e-5 * 10 ** (q.fl / 20) * G }; } return { t, rpm: this.core.rpm }; }
   async start() {
-    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) throw new Error('audio'); const x = this.ctx = new C({ latencyHint: 'interactive' }), d = this.tables(); const src = SYNTH + `registerProcessor('musa',class extends AudioWorkletProcessor{constructor(o){super();this.s=null;this.port.onmessage=e=>{if(e.data.t)this.s=new Synth(sampleRate,e.data);else if(this.s)this.s.set(e.data);};}process(i,o){if(this.s)this.s.run(o[0][0]);for(let c=1;c<o[0].length;c++)o[0][c].set(o[0][0]);return true;}});`;
+    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) throw new Error('audio'); const x = this.ctx = new C({ latencyHint: 'interactive' }), d = this.tables(); const src = Synth.toString() + `;registerProcessor('musa',class extends AudioWorkletProcessor{constructor(o){super();this.s=null;this.port.onmessage=e=>{if(e.data.t)this.s=new Synth(sampleRate,e.data);else if(this.s)this.s.set(e.data);};}process(i,o){if(this.s)this.s.run(o[0][0]);for(let c=1;c<o[0].length;c++)o[0][c].set(o[0][0]);return true;}});`;
       try { const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); await x.audioWorklet.addModule(u); this.node = new AudioWorkletNode(x, 'musa', { outputChannelCount: [2] }); this.node.port.postMessage(d); this.send = m => this.node.port.postMessage(m); }
-      catch (e) { const Sy = new Function(SYNTH + 'return Synth')(), s = new Sy(x.sampleRate, d), n = x.createScriptProcessor(2048, 0, 2); n.onaudioprocess = e => { const o = e.outputBuffer.getChannelData(0); s.run(o); e.outputBuffer.getChannelData(1).set(o); }; this.node = n; this.send = m => s.set(m); }
+      catch (e) { const s = new Synth(x.sampleRate, d), n = x.createScriptProcessor(2048, 0, 2); n.onaudioprocess = e => { const o = e.outputBuffer.getChannelData(0); s.run(o); e.outputBuffer.getChannelData(1).set(o); }; this.node = n; this.send = m => s.set(m); }
       const f = (t, q, Q, g) => { const b = x.createBiquadFilter(); b.type = t; b.frequency.value = q; b.Q.value = Q; if (g) b.gain.value = g; return b; }, out = this.master = x.createGain(), dry = this.dry = x.createGain(), wet = this.wet = x.createGain(), l1 = f('lowpass', 420, .5), l2 = f('lowpass', 900, .4), bm = f('peaking', 105, 1.1, 5); this.an = x.createAnalyser(); this.an.fftSize = 8192; this.an.smoothingTimeConstant = .75; out.gain.value = this.vol; dry.gain.value = this.cabin ? 0 : 1; wet.gain.value = this.cabin ? .8 : 0; this.node.connect(dry).connect(out); this.node.connect(l1).connect(l2).connect(bm).connect(wet).connect(out); out.connect(this.an); this.an.connect(x.destination); }
     await this.ctx.resume(); this.on = true; this.update();
   }

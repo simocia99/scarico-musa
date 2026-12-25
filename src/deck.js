@@ -53,7 +53,7 @@ function chart() {
   const cv = $('#chart'), b = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = b.width, h = b.height; if (w < 60 || h < 40) return;
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
   const c = cv.getContext('2d'), L = 38, Rr = 10, T = 18, B = 18, ink = '#A5AFBB', cur = heard(), cs = S.split || S.cfg === 'mod' ? ['stock', modKind()] : ['stock'];
-  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = '500 12px Saira,"DIN Alternate",sans-serif'; c.lineJoin = 'round'; c.textBaseline = 'middle'; geo = { L, R: Rr, w };
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = '500 12px Saira,"Helvetica Neue",Arial,sans-serif'; c.lineJoin = 'round'; c.textBaseline = 'middle'; geo = { L, R: Rr, w };
   const X = t => L + t / 720 * (w - L - Rr);
   const yAxis = (lo, hi, tk, f) => { const Y = v => T + (1 - (v - lo) / (hi - lo)) * (h - T - B); c.lineWidth = 1; for (const t of tk) { const y = Math.round(Y(t)) + .5; c.strokeStyle = '#2A2F36'; c.beginPath(); c.moveTo(L, y); c.lineTo(w - Rr, y); c.stroke(); c.fillStyle = ink; c.textAlign = 'right'; c.fillText(f(t), L - 6, y); } return Y; };
   const line = (pts, k) => { c.globalAlpha = k === cur ? 1 : .8; c.strokeStyle = CC[k]; c.lineWidth = k === cur ? 2.2 : 1.7; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.globalAlpha = 1; };

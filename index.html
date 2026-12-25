@@ -8,7 +8,7 @@
 :root { color-scheme: dark; --plancia: #15181c; --pannello: #1b1f24; --riga: #2b3037; --tasto: #252a31; --tasto2: #313842; --ink: #eef1f4; --mid: #bcc5cf; --dim: #94a0ad; --stock: #4c8fe0; --closed: #2ba08a; --open: #e9603a; --ago: #c8232c; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--plancia); color: var(--ink); font: 400 15px/1.5 Saira, "DIN Alternate", "Avenir Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+body { background: var(--plancia); color: var(--ink); font: 400 15px/1.5 Saira, "Helvetica Neue", "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
 [hidden] { display: none !important; }
 h1, h2, h3, h4, p, dl, dd, ul, ol { margin: 0; }
 button, input { font: inherit; color: inherit; }
@@ -25,7 +25,7 @@ small { font-size: 13px; font-weight: 400; color: var(--dim); }
 #gl:focus-visible { outline-offset: -4px; }
 #head { position: absolute; left: 20px; top: 14px; pointer-events: none; max-width: 340px; }
 #head a { pointer-events: auto; }
-h1 { font: 400 19px/1.2 Michroma, "Eurostile", Saira, "DIN Alternate", sans-serif; }
+h1 { font: 400 19px/1.2 Michroma, "Eurostile", Saira, "Helvetica Neue", Arial, sans-serif; }
 #head { text-shadow: 0 0 6px #0d0f12, 0 0 2px #0d0f12; }
 #head p { color: var(--mid); font-size: 13px; line-height: 1.4; margin-top: 5px; }
 
@@ -76,7 +76,7 @@ h1 { font: 400 19px/1.2 Michroma, "Eurostile", Saira, "DIN Alternate", sans-seri
 #deck { grid-column: 1; border-top: 1px solid #000; background: linear-gradient(#22272d, #15181c 22px); display: grid; grid-template-columns: 214px 50px 212px minmax(0, 1fr); gap: 0 20px; padding: 12px 18px 12px 16px; align-items: center; }
 #tach { width: 214px; height: 214px; cursor: grab; touch-action: none; border-radius: 50%; } #tach:active { cursor: grabbing; }
 #tach svg { display: block; width: 100%; height: 100%; }
-#tach text { font: 400 14px Michroma, "Eurostile", Saira, "DIN Alternate", sans-serif; text-anchor: middle; fill: #1c1a17; } #tach text[fill] { fill: var(--ago); } #tach .u { font: 500 8.6px Saira, "DIN Alternate", sans-serif; } #tach .d { font-size: 12.5px; fill: #f3ead2; }
+#tach text { font: 400 14px Michroma, "Eurostile", Saira, "Helvetica Neue", Arial, sans-serif; text-anchor: middle; fill: #1c1a17; } #tach text[fill] { fill: var(--ago); } #tach .u { font: 500 8.6px Saira, "Helvetica Neue", Arial, sans-serif; } #tach .d { font-size: 12.5px; fill: #f3ead2; }
 #needle { transform-origin: 100px 100px; }
 #pedal { height: 214px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; color: var(--mid); touch-action: none; cursor: ns-resize; border-radius: 8px; }
 #pedal div { position: relative; flex: 1; width: 34px; background: #0f1114; border-radius: 7px; } #pedal i { position: absolute; left: 0; right: 0; bottom: 0; background: #59626d; border-radius: 7px; } #pedal b { position: absolute; left: -3px; right: -3px; height: 16px; border-radius: 4px; background: repeating-linear-gradient(#e9edf1 0 2px, #9aa4af 2px 4px); }
@@ -103,13 +103,13 @@ input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; backgroun
 .tip { position: absolute; top: 4px; pointer-events: none; background: #0f1114; border-radius: 6px; padding: 6px 9px; font-size: 13px; line-height: 1.4; display: grid; white-space: nowrap; z-index: 2; } .tip b { font-weight: 600; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .sheet { --bd: #6d7783; overflow-x: auto; background: #eceff1; border-radius: 6px; margin: 12px 0 0; } .sheet svg { display: block; } .sheet .tb { fill: none; stroke: #b3bcc5; stroke-linejoin: round; } .sheet .cl { fill: none; stroke: #5b6670; stroke-width: .8; stroke-dasharray: 9 3 2 3; } .sheet .bd { fill: rgba(109, 119, 131, .55); stroke: #3c4650; stroke-width: 1; } .sheet path.bd { fill: none; } .sheet .vl { fill: var(--open); } .sheet .dm { stroke: #1f5fae; stroke-width: 1; fill: none; } .sheet text { font-size: 13px; fill: #1c2329; } .sheet .h { font-weight: 600; font-size: 14px; }
-kbd { font: 500 13px Saira, "DIN Alternate", sans-serif; background: var(--tasto2); border-radius: 4px; padding: 2px 7px; color: var(--ink); }
+kbd { font: 500 13px Saira, "Helvetica Neue", Arial, sans-serif; background: var(--tasto2); border-radius: 4px; padding: 2px 7px; color: var(--ink); }
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; background: var(--plancia); padding: 24px; } #load div { width: min(420px, 84vw); } #load h2 { font: 400 22px/1.2 Michroma, "Eurostile", Saira, sans-serif; } #load p { color: var(--mid); margin: 12px 0 14px; } #load i { display: block; height: 4px; border-radius: 2px; background: var(--riga); } #load i b { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--ago); transition: width .2s; } #load.bad i { display: none; }
 
 @media (max-width: 1320px) { #app { grid-template-columns: minmax(0, 1fr) 360px; } #deck { grid-template-columns: 180px 46px 200px minmax(0, 1fr); gap: 12px 14px; } #tach { width: 180px; height: 180px; } #pedal { height: 180px; } #nums dl { display: grid; grid-template-columns: repeat(3, 1fr); } #head p { display: none; } #conf { max-width: calc(100% - 250px); } }
-@media (min-width: 1000px) and (max-width: 1320px) { .sq { display: none; } #time { height: 132px; } #right { gap: 5px; } #nums dd { font-size: 19px; } h1 { font-size: 16px; } #head { top: 22px; } #keys { flex-wrap: nowrap; white-space: nowrap; gap: 0 9px; } .slow input { width: 52px; } .slow { gap: 6px; } #time .foot { gap: 6px; } .big button { padding: 0 12px; } #side table { font-size: 13px; } #side th, #side td { padding-left: 7px; } #side tbody th, #side thead th:first-child, #side tfoot th { padding-left: 0; } }
+@media (min-width: 1200px) and (max-width: 1320px) { .sq { display: none; } #time { height: 132px; } #right { gap: 5px; } #nums dd { font-size: 19px; } h1 { font-size: 16px; } #head { top: 22px; } #keys { flex-wrap: nowrap; white-space: nowrap; gap: 0 9px; } .slow input { width: 52px; } .slow { gap: 6px; } #time .foot { gap: 6px; } .big button { padding: 0 12px; } #side table { font-size: 13px; } #side th, #side td { padding-left: 7px; } #side tbody th, #side thead th:first-child, #side tfoot th { padding-left: 0; } }
 @media (min-width: 1700px) { #right { flex-direction: row; gap: 26px; } #nums { flex: 0 0 330px; } #nums dl { display: grid; grid-template-columns: 1fr 1fr; } #time { flex: 1; height: 214px; } }
-@media (max-width: 999px) { body { overflow: auto; } #app { display: block; height: auto; } #stage { height: 62vh; min-height: 400px; } #side { border: 0; overflow: visible; } #conf { left: 12px; right: 12px; top: 46px; max-width: none; justify-content: flex-start; } #head { left: 14px; top: 12px; } #deck { padding: 14px; grid-template-columns: 200px 56px minmax(0, 1fr); gap: 16px 18px; } #tach { width: 200px; height: 200px; } #pedal { height: 200px; } #right { grid-column: 1 / -1; gap: 14px; } #nums dl { display: flex; flex-wrap: wrap; } #time { height: 210px; } .split #stage::before, .split #stage::after { top: 154px; } #card { right: 12px; left: 12px; width: auto; } #legend { width: 250px; } #legend label { display: none; } #legend .seg button { padding: 0 8px; font-size: 13px; } }
+@media (max-width: 1199px) { body { overflow: auto; } [role=tabpanel] { max-width: 780px; margin-inline: auto; } .tabs { justify-content: center; } #app { display: block; height: auto; } #stage { height: 62vh; min-height: 400px; } #side { border: 0; overflow: visible; } #conf { left: 12px; right: 12px; top: 46px; max-width: none; justify-content: flex-start; } #head { left: 14px; top: 12px; } #deck { padding: 14px; grid-template-columns: 200px 56px minmax(0, 1fr); gap: 16px 18px; } #tach { width: 200px; height: 200px; } #pedal { height: 200px; } #right { grid-column: 1 / -1; gap: 14px; } #nums dl { display: flex; flex-wrap: wrap; } #time { height: 210px; } .split #stage::before, .split #stage::after { top: 154px; } #card { right: 12px; left: 12px; width: auto; } #legend { width: 250px; } #legend label { display: none; } #legend .seg button { padding: 0 8px; font-size: 13px; } }
 @media (max-width: 620px) { #nums dl { display: grid; grid-template-columns: repeat(3, 1fr); } #sound { grid-column: 1 / -1; grid-row: 2; } #time { height: auto; } #chart { flex: none; height: 140px; } #time .row { flex-wrap: wrap; } .slow { margin-left: 0; } .big button { min-height: 40px; padding: 0 12px; } #autov { display: none; } #views { left: 10px; max-width: calc(100% - 20px); } .two { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style></head>
@@ -476,8 +476,7 @@ function fixWinding(g) { const v = g.v, t = g.i; for (let k = 0; k < t.length; k
 
 // ===== audio.js
 // ---------------------------------------------------------------- suono: legge le onde calcolate al terminale e le suona al regime voluto
-// Lo stesso codice gira nell'AudioWorklet o, se manca, in uno ScriptProcessor.
-const SYNTH = `
+// La stessa classe gira nell'AudioWorklet o, dove non e' permesso, in uno ScriptProcessor.
 class Synth{
  constructor(sr,d){this.sr=sr;this.t=d.t;this.rpms=d.rpm;this.phase=0;this.r=[Math.random(),Math.random()];this.rpm=820;this.load=0;this.g=0;this.w=[1,0,0];this.T={rpm:820,load:0,g:0,w:[1,0,0]};this.n1=this.n2=this.n3=0;this.hp=0;this.hx=0;this.gp=0;this.gx=0;this.ha=Math.exp(-2*Math.PI*30/sr);this.lv=0;this.cnt=0;this.seed=12345;}
  set(m){Object.assign(this.T,m);}
@@ -491,16 +490,16 @@ class Synth{
    this.seed=(this.seed*1664525+1013904223)|0;const wn=this.seed/2147483648;this.n1+=(wn-this.n1)*.42;this.n2+=(this.n1-this.n2)*.045;this.n3+=((this.n1-this.n2)-this.n3)*.55;
    y=(y+this.n3*nz*2.6)*this.g;const h=y-this.hx+this.ha*this.hp;this.hx=y;this.hp=h;const h2=h-this.gx+this.ha*this.gp;this.gx=h;this.gp=h2;y=h2;const m=Math.abs(y);if(m>peak)peak=m;if(m>.72){const e=(m-.72)/.28;y=Math.sign(y)*(.72+.28*Math.tanh(e));}out[s]=y;}
   this.lv=Math.max(peak,this.lv*.9);}
-}`;
+}
 class Sound {
   constructor(pack, core) { this.p = pack; this.core = core; this.on = false; this.vol = .8; this.cabin = false; }
   // Volume: la differenza fra gli scarichi e' conservata al 70%, quella fra minimo e massimo regime e' ridotta, altrimenti il minimo sparirebbe
   tables() { const { h, a } = this.p, t = {}, cv = this.core.curves, lev = (c, l, r) => cv[c][l].find(q => q.rpm === r).dBt; for (const k in h.t) { const [c, l, r] = k.split('_'), q = h.t[k], me = lev(c, l, +r), st = lev('stock', l, +r), d = Float32Array.from(a[k], v => v / 32000 * q.pk), ha = Math.exp(-TAU * 30 / h.ft); let x = 0, y = 0, y2 = 0, e = 0; for (let j = 0; j < 2; j++) for (const v of d) { const z = v - x + ha * y; x = v; const z2 = z - y + ha * y2; y = z; y2 = z2; if (j) e += z2 * z2; }
       const rms = Math.sqrt(e / d.length), G = Math.min(10 ** ((.7 * me - .4 * st - 41 - 12.5 - me) / 20) / 2e-5, .25 / rms); t[k] = { M: q.M, n: q.n, d, e: a[k + 'e'], k: G, nk: 2e-5 * 10 ** (q.fl / 20) * G }; } return { t, rpm: this.core.rpm }; }
   async start() {
-    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) throw new Error('audio'); const x = this.ctx = new C({ latencyHint: 'interactive' }), d = this.tables(); const src = SYNTH + `registerProcessor('musa',class extends AudioWorkletProcessor{constructor(o){super();this.s=null;this.port.onmessage=e=>{if(e.data.t)this.s=new Synth(sampleRate,e.data);else if(this.s)this.s.set(e.data);};}process(i,o){if(this.s)this.s.run(o[0][0]);for(let c=1;c<o[0].length;c++)o[0][c].set(o[0][0]);return true;}});`;
+    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) throw new Error('audio'); const x = this.ctx = new C({ latencyHint: 'interactive' }), d = this.tables(); const src = Synth.toString() + `;registerProcessor('musa',class extends AudioWorkletProcessor{constructor(o){super();this.s=null;this.port.onmessage=e=>{if(e.data.t)this.s=new Synth(sampleRate,e.data);else if(this.s)this.s.set(e.data);};}process(i,o){if(this.s)this.s.run(o[0][0]);for(let c=1;c<o[0].length;c++)o[0][c].set(o[0][0]);return true;}});`;
       try { const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); await x.audioWorklet.addModule(u); this.node = new AudioWorkletNode(x, 'musa', { outputChannelCount: [2] }); this.node.port.postMessage(d); this.send = m => this.node.port.postMessage(m); }
-      catch (e) { const Sy = new Function(SYNTH + 'return Synth')(), s = new Sy(x.sampleRate, d), n = x.createScriptProcessor(2048, 0, 2); n.onaudioprocess = e => { const o = e.outputBuffer.getChannelData(0); s.run(o); e.outputBuffer.getChannelData(1).set(o); }; this.node = n; this.send = m => s.set(m); }
+      catch (e) { const s = new Synth(x.sampleRate, d), n = x.createScriptProcessor(2048, 0, 2); n.onaudioprocess = e => { const o = e.outputBuffer.getChannelData(0); s.run(o); e.outputBuffer.getChannelData(1).set(o); }; this.node = n; this.send = m => s.set(m); }
       const f = (t, q, Q, g) => { const b = x.createBiquadFilter(); b.type = t; b.frequency.value = q; b.Q.value = Q; if (g) b.gain.value = g; return b; }, out = this.master = x.createGain(), dry = this.dry = x.createGain(), wet = this.wet = x.createGain(), l1 = f('lowpass', 420, .5), l2 = f('lowpass', 900, .4), bm = f('peaking', 105, 1.1, 5); this.an = x.createAnalyser(); this.an.fftSize = 8192; this.an.smoothingTimeConstant = .75; out.gain.value = this.vol; dry.gain.value = this.cabin ? 0 : 1; wet.gain.value = this.cabin ? .8 : 0; this.node.connect(dry).connect(out); this.node.connect(l1).connect(l2).connect(bm).connect(wet).connect(out); out.connect(this.an); this.an.connect(x.destination); }
     await this.ctx.resume(); this.on = true; this.update();
   }
@@ -674,7 +673,7 @@ function chart() {
   const cv = $('#chart'), b = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = b.width, h = b.height; if (w < 60 || h < 40) return;
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
   const c = cv.getContext('2d'), L = 38, Rr = 10, T = 18, B = 18, ink = '#A5AFBB', cur = heard(), cs = S.split || S.cfg === 'mod' ? ['stock', modKind()] : ['stock'];
-  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = '500 12px Saira,"DIN Alternate",sans-serif'; c.lineJoin = 'round'; c.textBaseline = 'middle'; geo = { L, R: Rr, w };
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = '500 12px Saira,"Helvetica Neue",Arial,sans-serif'; c.lineJoin = 'round'; c.textBaseline = 'middle'; geo = { L, R: Rr, w };
   const X = t => L + t / 720 * (w - L - Rr);
   const yAxis = (lo, hi, tk, f) => { const Y = v => T + (1 - (v - lo) / (hi - lo)) * (h - T - B); c.lineWidth = 1; for (const t of tk) { const y = Math.round(Y(t)) + .5; c.strokeStyle = '#2A2F36'; c.beginPath(); c.moveTo(L, y); c.lineTo(w - Rr, y); c.stroke(); c.fillStyle = ink; c.textAlign = 'right'; c.fillText(f(t), L - 6, y); } return Y; };
   const line = (pts, k) => { c.globalAlpha = k === cur ? 1 : .8; c.strokeStyle = CC[k]; c.lineWidth = k === cur ? 2.2 : 1.7; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.globalAlpha = 1; };
