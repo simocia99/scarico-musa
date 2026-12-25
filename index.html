@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Scarico Musa 1.4 16v</title>
+<meta name="claude:search" content="Simulatore 3D interattivo di motore e scarico della Lancia Musa 1.4 16v del 2006. Si cambia regime dal contagiri, si passa dallo scarico originale a uno modificato, si apre la valvola elettronica dello zaino e si ascolta la differenza di suono. Gas colorato per temperatura, velocità o pressione, grafici di potenza e rumore, tavola quotata e distinta dei pezzi.">
+<meta name="author" content="simocia99"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Saira:wght@400;500;600&display=swap">
+<style>
+/* Quadro strumenti: plancia scura, un solo oggetto chiaro (il contagiri avorio), un colore fisso per ogni scarico */
+:root { color-scheme: dark; --plancia: #15181c; --pannello: #1b1f24; --riga: #2b3037; --tasto: #252a31; --tasto2: #313842; --ink: #eef1f4; --mid: #bcc5cf; --dim: #94a0ad; --stock: #4c8fe0; --closed: #2ba08a; --open: #e9603a; --ago: #c8232c; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--plancia); color: var(--ink); font: 400 15px/1.5 Saira, "DIN Alternate", "Avenir Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+[hidden] { display: none !important; }
+h1, h2, h3, h4, p, dl, dd, ul, ol { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .4; cursor: default; }
+a { color: #8fbcf2; }
+:focus-visible { outline: 2px solid #f4d58a; outline-offset: 2px; }
+small { font-size: 13px; font-weight: 400; color: var(--dim); }
+
+#app { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 396px; }
+#stage { position: relative; overflow: hidden; background: #0d0f12; min-height: 260px; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#gl:active { cursor: grabbing; }
+#gl:focus-visible { outline-offset: -4px; }
+#head { position: absolute; left: 20px; top: 14px; pointer-events: none; max-width: 340px; }
+#head a { pointer-events: auto; }
+h1 { font: 400 19px/1.2 Michroma, "Eurostile", Saira, "DIN Alternate", sans-serif; }
+#head { text-shadow: 0 0 6px #0d0f12, 0 0 2px #0d0f12; }
+#head p { color: var(--mid); font-size: 13px; line-height: 1.4; margin-top: 5px; }
+
+.seg { display: inline-flex; background: rgba(27, 31, 36, .92); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; border-radius: 6px; min-height: 34px; padding: 0 12px; color: var(--mid); font-weight: 500; font-size: 14px; white-space: nowrap; }
+.seg button:hover { background: var(--tasto2); color: var(--ink); }
+.seg button[aria-pressed=true] { background: var(--ink); color: #14171a; font-weight: 600; }
+.btn { border: 0; background: var(--tasto); border-radius: 8px; min-height: 38px; padding: 0 13px; font-weight: 500; font-size: 14px; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--tasto2); }
+.btn[aria-pressed=true] { background: var(--ink); color: #14171a; font-weight: 600; }
+.k { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+.k-stock { background: var(--stock); } .k-closed { background: var(--closed); } .k-open { background: var(--open); }
+
+#conf { position: absolute; right: 16px; top: 14px; display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 370px); }
+.big button { min-height: 42px; font-size: 15px; padding: 0 16px; }
+#conf .btn { background: rgba(27, 31, 36, .92); }
+#conf .btn[aria-pressed=true] { background: var(--ink); }
+#valve { display: flex; align-items: center; gap: 10px; border: 0; border-radius: 8px; padding: 0 14px 0 9px; min-height: 48px; background: rgba(27, 31, 36, .92); text-align: left; line-height: 1.2; font-size: 13px; color: var(--mid); }
+#valve:hover:not(:disabled) { background: var(--tasto2); }
+#valve b { display: block; font-size: 15px; font-weight: 600; color: var(--closed); }
+#valve svg { width: 34px; height: 34px; fill: none; stroke: var(--closed); stroke-width: 3; stroke-linecap: round; }
+#disc { transform-origin: 20px 20px; transition: transform .55s; }
+#valve[aria-checked=true] b { color: #ff7a53; } #valve[aria-checked=true] svg { stroke: var(--open); }
+
+#legend { position: absolute; left: 16px; bottom: 64px; width: 318px; }
+#bar { display: block; width: 100%; height: 9px; border-radius: 2px; margin-top: 9px; }
+#ticks { position: relative; height: 18px; font-size: 13px; color: var(--mid); font-variant-numeric: tabular-nums; }
+#ticks span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; } #ticks span:first-child { transform: none; } #ticks span:last-child { transform: translateX(-100%); }
+#legend label { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mid); margin-top: 7px; white-space: nowrap; }
+#views { position: absolute; left: 16px; right: 16px; bottom: 14px; width: fit-content; max-width: calc(100% - 32px); overflow-x: auto; scrollbar-width: none; }
+#views button { padding: 0 11px; flex: none; }
+#divide { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3a414a; pointer-events: none; }
+.split #stage::before, .split #stage::after { content: "Originale"; position: absolute; z-index: 2; top: 112px; left: 20px; font-weight: 600; font-size: 16px; color: #7fb3f3; pointer-events: none; }
+.split #stage::after { content: "Modificato"; left: calc(50% + 18px); color: #ff8b68; }
+.split[data-hear=stock] #stage::before, .split[data-hear=mod] #stage::after { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+
+#tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tag { position: absolute; left: 0; top: 0; pointer-events: auto; border: 0; border-radius: 5px; background: rgba(21, 24, 28, .82); color: var(--ink); font-size: 13px; line-height: 1.2; padding: 5px 9px; white-space: nowrap; }
+.tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--h, 12px); background: rgba(238, 241, 244, .55); pointer-events: none; }
+.tag:hover, .tag.on { background: var(--ink); color: #14171a; }
+#card { position: absolute; right: 16px; bottom: 64px; width: 316px; background: rgba(27, 31, 36, .96); border-radius: 10px; padding: 14px 16px; }
+#card h3 { font-size: 16px; font-weight: 600; padding-right: 26px; margin: 0 0 5px; } #card p { font-size: 14px; line-height: 1.45; color: var(--mid); }
+#card .x { position: absolute; right: 6px; top: 6px; width: 34px; height: 34px; border: 0; background: none; font-size: 20px; color: var(--mid); }
+#card dl { display: flex; gap: 14px; margin-top: 10px; } #card dt { font-size: 13px; color: var(--dim); } #card dd { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; min-width: 74px; }
+#toast { position: absolute; left: 50%; top: 84px; transform: translate(-50%, -8px); opacity: 0; transition: .25s; background: var(--ink); color: #14171a; font-weight: 500; font-size: 14px; padding: 9px 15px; border-radius: 8px; pointer-events: none; max-width: min(520px, 88%); text-align: center; z-index: 4; }
+#toast.up { opacity: 1; transform: translate(-50%, 0); }
+
+#deck { grid-column: 1; border-top: 1px solid #000; background: linear-gradient(#22272d, #15181c 22px); display: grid; grid-template-columns: 214px 50px 212px minmax(0, 1fr); gap: 0 20px; padding: 12px 18px 12px 16px; align-items: center; }
+#tach { width: 214px; height: 214px; cursor: grab; touch-action: none; border-radius: 50%; } #tach:active { cursor: grabbing; }
+#tach svg { display: block; width: 100%; height: 100%; }
+#tach text { font: 400 14px Michroma, "Eurostile", Saira, "DIN Alternate", sans-serif; text-anchor: middle; fill: #1c1a17; } #tach text[fill] { fill: var(--ago); } #tach .u { font: 500 8.6px Saira, "DIN Alternate", sans-serif; } #tach .d { font-size: 12.5px; fill: #f3ead2; }
+#needle { transform-origin: 100px 100px; }
+#pedal { height: 214px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; color: var(--mid); touch-action: none; cursor: ns-resize; border-radius: 8px; }
+#pedal div { position: relative; flex: 1; width: 34px; background: #0f1114; border-radius: 7px; } #pedal i { position: absolute; left: 0; right: 0; bottom: 0; background: #59626d; border-radius: 7px; } #pedal b { position: absolute; left: -3px; right: -3px; height: 16px; border-radius: 4px; background: repeating-linear-gradient(#e9edf1 0 2px, #9aa4af 2px 4px); }
+#pedal output { white-space: nowrap; color: var(--ink); font-weight: 500; }
+#sound { display: flex; flex-direction: column; gap: 10px; }
+#key { display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 9px; min-height: 50px; background: var(--ago); color: #fff; font-weight: 600; font-size: 16px; } #key:hover { background: #dc3039; } #key[aria-pressed=true] { background: var(--tasto2); } #key svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.row { display: flex; align-items: center; gap: 6px; } #sound .btn { flex: 1 1 auto; padding: 0 8px; min-height: 36px; } .vol { font-size: 13px; color: var(--mid); gap: 10px; } #ear { display: flex; } #ear button { flex: 1; padding: 0 6px; min-height: 30px; font-size: 13px; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; width: 100%; height: 26px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #454d57; } input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); margin-top: -7px; }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: #454d57; } input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--ink); }
+#right { display: flex; flex-direction: column; gap: 8px; }
+#nums h2 { font-size: 14px; font-weight: 600; line-height: 1.2; margin-bottom: 4px; } #nums h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 7px; }
+#nums dl { display: flex; justify-content: space-between; gap: 4px 12px; } #nums dt { font-size: 13px; line-height: 1.2; color: var(--dim); white-space: nowrap; } #nums dd { font-size: 21px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; } #nums dd small { margin-left: 4px; } #nums p { font-size: 13px; line-height: 1.2; color: var(--mid); min-height: 16px; white-space: nowrap; }
+#time { display: flex; flex-direction: column; gap: 5px; height: 166px; } #time .row { gap: 6px; } #time .foot { gap: 14px; } #time .seg button { min-height: 28px; padding: 0 10px; font-size: 13px; } #keys { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; line-height: 1.3; color: var(--mid); } #keys em { font-style: normal; color: var(--dim); }
+#chart { flex: 1; min-height: 60px; width: 100%; display: block; cursor: ew-resize; touch-action: none; } #time .btn { min-height: 32px; padding: 0 11px; } .sq { padding: 0 9px !important; } #ang { font-weight: 600; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; } .slow { flex: none; display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13px; color: var(--mid); white-space: nowrap; } .slow input { width: 96px; flex: none; height: 20px; }
+
+#side { grid-column: 2; grid-row: 1 / 3; background: var(--pannello); overflow-y: auto; border-left: 1px solid #000; }
+.tabs { position: sticky; top: 0; z-index: 3; display: flex; background: var(--pannello); padding: 8px 14px 0; border-bottom: 1px solid var(--riga); }
+.tabs button { border: 0; background: none; padding: 0 12px; min-height: 44px; font-weight: 500; color: var(--mid); border-bottom: 3px solid transparent; } .tabs button:hover { color: var(--ink); } .tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+[role=tabpanel] { padding: 18px 20px 34px; } [role=tabpanel] h2 { font-size: 23px; line-height: 1.18; font-weight: 600; margin-bottom: 8px; text-wrap: balance; } [role=tabpanel] h3 { font-size: 17px; font-weight: 600; margin: 24px 0 6px; } [role=tabpanel] h4 { font-size: 14px; font-weight: 600; margin: 12px 0 3px; } h4 small { margin-left: 7px; }
+[role=tabpanel] p { color: var(--mid); margin-bottom: 8px; } [role=tabpanel] ul, [role=tabpanel] ol { padding-left: 20px; color: var(--mid); } [role=tabpanel] li { margin: 5px 0; } [role=tabpanel] b { color: var(--ink); font-weight: 600; } .note { font-size: 13.5px; color: var(--dim) !important; margin-top: 8px; } .by { margin-top: 18px; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 8px; } th, td { text-align: right; vertical-align: top; padding: 6px 0 6px 12px; border-bottom: 1px solid var(--riga); font-weight: 400; } tbody th, tfoot th, thead th:first-child { text-align: left; padding-left: 0; color: var(--mid); } thead th { font-size: 13px; line-height: 1.25; color: var(--mid); vertical-align: bottom; } td { color: var(--ink); font-weight: 500; white-space: nowrap; } td small, .bom small { display: block; line-height: 1.3; } tfoot th, tfoot td { font-weight: 600; color: var(--ink); border: 0; } .bom td { font-weight: 400; } .bom th { color: var(--ink); }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; } .mini { position: relative; touch-action: pan-y; } .mini svg { display: block; overflow: visible; } .mini line { stroke: var(--riga); } .mini text { fill: #a5afbb; font-size: 12px; } .mini .now { stroke: #eef1f4; stroke-width: 1.2; stroke-dasharray: 3 3; } .hov line { stroke: #cfd6dd; } .hov circle { stroke: var(--pannello); stroke-width: 2; }
+.tip { position: absolute; top: 4px; pointer-events: none; background: #0f1114; border-radius: 6px; padding: 6px 9px; font-size: 13px; line-height: 1.4; display: grid; white-space: nowrap; z-index: 2; } .tip b { font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sheet { --bd: #6d7783; overflow-x: auto; background: #eceff1; border-radius: 6px; margin: 12px 0 0; } .sheet svg { display: block; } .sheet .tb { fill: none; stroke: #b3bcc5; stroke-linejoin: round; } .sheet .cl { fill: none; stroke: #5b6670; stroke-width: .8; stroke-dasharray: 9 3 2 3; } .sheet .bd { fill: rgba(109, 119, 131, .55); stroke: #3c4650; stroke-width: 1; } .sheet path.bd { fill: none; } .sheet .vl { fill: var(--open); } .sheet .dm { stroke: #1f5fae; stroke-width: 1; fill: none; } .sheet text { font-size: 13px; fill: #1c2329; } .sheet .h { font-weight: 600; font-size: 14px; }
+kbd { font: 500 13px Saira, "DIN Alternate", sans-serif; background: var(--tasto2); border-radius: 4px; padding: 2px 7px; color: var(--ink); }
+#load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; background: var(--plancia); padding: 24px; } #load div { width: min(420px, 84vw); } #load h2 { font: 400 22px/1.2 Michroma, "Eurostile", Saira, sans-serif; } #load p { color: var(--mid); margin: 12px 0 14px; } #load i { display: block; height: 4px; border-radius: 2px; background: var(--riga); } #load i b { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--ago); transition: width .2s; } #load.bad i { display: none; }
+
+@media (max-width: 1320px) { #app { grid-template-columns: minmax(0, 1fr) 360px; } #deck { grid-template-columns: 180px 46px 200px minmax(0, 1fr); gap: 12px 14px; } #tach { width: 180px; height: 180px; } #pedal { height: 180px; } #nums dl { display: grid; grid-template-columns: repeat(3, 1fr); } #head p { display: none; } #conf { max-width: calc(100% - 250px); } }
+@media (min-width: 1000px) and (max-width: 1320px) { .sq { display: none; } #time { height: 132px; } #right { gap: 5px; } #nums dd { font-size: 19px; } h1 { font-size: 16px; } #head { top: 22px; } #keys { flex-wrap: nowrap; white-space: nowrap; gap: 0 9px; } .slow input { width: 52px; } .slow { gap: 6px; } #time .foot { gap: 6px; } .big button { padding: 0 12px; } #side table { font-size: 13px; } #side th, #side td { padding-left: 7px; } #side tbody th, #side thead th:first-child, #side tfoot th { padding-left: 0; } }
+@media (min-width: 1700px) { #right { flex-direction: row; gap: 26px; } #nums { flex: 0 0 330px; } #nums dl { display: grid; grid-template-columns: 1fr 1fr; } #time { flex: 1; height: 214px; } }
+@media (max-width: 999px) { body { overflow: auto; } #app { display: block; height: auto; } #stage { height: 62vh; min-height: 400px; } #side { border: 0; overflow: visible; } #conf { left: 12px; right: 12px; top: 46px; max-width: none; justify-content: flex-start; } #head { left: 14px; top: 12px; } #deck { padding: 14px; grid-template-columns: 200px 56px minmax(0, 1fr); gap: 16px 18px; } #tach { width: 200px; height: 200px; } #pedal { height: 200px; } #right { grid-column: 1 / -1; gap: 14px; } #nums dl { display: flex; flex-wrap: wrap; } #time { height: 210px; } .split #stage::before, .split #stage::after { top: 154px; } #card { right: 12px; left: 12px; width: auto; } #legend { width: 250px; } #legend label { display: none; } #legend .seg button { padding: 0 8px; font-size: 13px; } }
+@media (max-width: 620px) { #nums dl { display: grid; grid-template-columns: repeat(3, 1fr); } #sound { grid-column: 1 / -1; grid-row: 2; } #time { height: auto; } #chart { flex: none; height: 140px; } #time .row { flex-wrap: wrap; } .slow { margin-left: 0; } .big button { min-height: 40px; padding: 0 12px; } #autov { display: none; } #views { left: 10px; max-width: calc(100% - 20px); } .two { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style></head>
+<body>
+<!-- Creato da simocia99 - https://github.com/simocia99 -->
+<div id="app">
+<section id="stage" aria-label="Vista 3D">
+ <canvas id="gl" tabindex="0" role="img" aria-label="Lancia Musa in trasparenza con motore e scarico in funzione. Trascina per girare, rotella per avvicinare, frecce da tastiera."></canvas>
+ <div id="tags"></div><div id="divide" hidden></div>
+ <header id="head"><h1>Lancia Musa 1.4 16v</h1><p>Motore e scarico dal vivo, originale e modificato. Un progetto di <a href="https://github.com/simocia99" target="_blank" rel="noopener">simocia99</a></p></header>
+ <div id="conf">
+  <div class="seg big" id="cfg" role="group" aria-label="Scarico"><button type="button" data-v="stock"><i class="k k-stock"></i>Originale</button><button type="button" data-v="mod"><i class="k k-open"></i>Modificato</button></div>
+  <button id="valve" type="button" role="switch" aria-checked="false"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><path id="disc" d="M20 5v30"/></svg><span>Valvola zaino<b>chiusa</b></span></button>
+  <button id="autov" type="button" class="btn" aria-pressed="false" title="Si apre da sola oltre 3000 giri con il gas premuto, o sopra 4200">Automatica</button>
+  <button id="split" type="button" class="btn" aria-pressed="false">Affianca</button>
+ </div>
+ <div id="card" hidden><button type="button" class="x" aria-label="Chiudi">×</button><h3></h3><p></p><dl><div><dt>Temperatura</dt><dd id="cT"></dd></div><div><dt>Pressione</dt><dd id="cp"></dd></div><div><dt>Velocità</dt><dd id="cv"></dd></div></dl></div>
+ <div id="legend"><div class="seg" id="field" role="group" aria-label="Colore del gas"><button type="button" data-v="T">Temperatura</button><button type="button" data-v="v">Velocità</button><button type="button" data-v="p">Pressione</button></div><canvas id="bar" width="256" height="1"></canvas><div id="ticks"></div>
+  <label>Dal vetro al metallo<input id="metal" type="range" min="0" max="100" value="0"></label></div>
+ <nav id="views" class="seg" aria-label="Inquadrature"></nav>
+ <div id="toast" role="status"></div>
+</section>
+<section id="deck" aria-label="Quadro comandi">
+ <div id="tach" role="slider" tabindex="0" aria-label="Regime motore" aria-valuemin="800" aria-valuemax="6500"></div>
+ <div id="pedal" role="slider" tabindex="0" aria-label="Acceleratore" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical"><span>Gas</span><div><i></i><b></b></div><output></output></div>
+ <div id="sound">
+  <button id="key" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span>Accendi il motore</span></button>
+  <div class="row"><button type="button" class="btn" data-seq="idle">Minimo</button><button type="button" class="btn" data-seq="blip">Sgasata</button><button type="button" class="btn" data-seq="run" title="Accelerazione da 0 a 100 km/h con i cambi marcia">0–100</button></div>
+  <label class="row vol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="80"></label>
+  <div class="seg" id="ear" role="group" aria-label="Punto di ascolto"><button type="button" data-v="0">Dietro l'auto</button><button type="button" data-v="1">In abitacolo</button></div>
+ </div>
+ <div id="right"><div id="nums"></div>
+ <div id="time">
+  <div class="row"><div class="seg" id="plot" role="group" aria-label="Grafico"><button type="button" data-v="p">Pressione</button><button type="button" data-v="s">Onda sonora</button><button type="button" data-v="c">Cilindro</button></div><button id="play" type="button" class="btn">Pausa</button><button type="button" class="btn sq" id="bk" aria-label="Indietro 5 gradi">−5°</button><button type="button" class="btn sq" id="fw" aria-label="Avanti 5 gradi">+5°</button><output id="ang"></output></div>
+  <canvas id="chart" role="img" aria-label="Grafico sul ciclo di 720 gradi. Trascina per spostare l'albero motore."></canvas>
+  <div class="row foot"><span id="keys"></span><label class="slow"><span id="slow"></span><input id="rate" type="range" min="0" max="8" step="1" value="5" aria-label="Velocità dell'immagine"></label></div>
+ </div></div>
+</section>
+<aside id="side" aria-label="Confronto e progetto">
+ <div class="tabs" role="tablist"><button role="tab" id="t-cmp" aria-controls="p-cmp" type="button">Confronto</button><button role="tab" id="t-prj" aria-controls="p-prj" type="button">Progetto</button><button role="tab" id="t-how" aria-controls="p-how" type="button">Come funziona</button></div>
+ <div id="p-cmp" role="tabpanel" aria-labelledby="t-cmp"></div><div id="p-prj" role="tabpanel" aria-labelledby="t-prj" hidden></div><div id="p-how" role="tabpanel" aria-labelledby="t-how" hidden></div>
+</aside>
+</div>
+<div id="load" role="status"><div><h2>Lancia Musa 1.4 16v</h2><p id="lm">Leggo i dati calcolati…</p><i><b></b></i></div></div>
+<script>
+(() => {
+'use strict';
+// ===== mesh.js
+// ---------------------------------------------------------------- vettori e costruttori di forme (metri)
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), nor = a => mul(a, 1 / (len(a) || 1)), mix3 = (a, b, t) => add(mul(a, 1 - t), b, t);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mod = (x, m) => ((x % m) + m) % m, smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, PI = Math.PI, TAU = 2 * PI;
+
+// Un vertice: posizione, normale, due valori liberi (di solito ascissa di stazione e angolo/ombra).
+class Geo {
+  constructor() { this.v = []; this.i = []; }
+  get n() { return this.v.length / 8; }
+  p(q, m, a = -1, b = 0) { this.v.push(q[0], q[1], q[2], m[0], m[1], m[2], a, b); return this.n - 1; }
+  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  // griglia di vertici f(i, j) -> [pos, nor, a, b]
+  grid(nu, nv, f) { const o = this.n; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const q = f(i / nu, j / nv, i, j); this.p(q[0], q[1], q[2] ?? -1, q[3] ?? 0); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = o + i * (nv + 1) + j; this.quad(a, a + 1, a + nv + 2, a + nv + 1); } return this; }
+  // superficie qualsiasi f(u, v) -> pos, normali per differenze
+  surf(nu, nv, f, aux) { const e = 1e-3; return this.grid(nu, nv, (u, v) => { const p = f(u, v), du = sub(f(Math.min(1, u + e), v), f(Math.max(0, u - e), v)), dv = sub(f(u, Math.min(1, v + e)), f(u, Math.max(0, v - e))), a = aux ? aux(u, v) : [-1, 0]; return [p, nor(cross(dv, du)), a[0], a[1]]; }); }
+}
+// Riferimenti lungo una spezzata senza torsione.
+function frames(P) { const n = P.length, T = P.map((p, i) => nor(sub(P[Math.min(n - 1, i + 1)], P[Math.max(0, i - 1)]))), N = [], B = []; let k = Math.abs(T[0][2]) < .8 ? [0, 0, 1] : [1, 0, 0]; k = nor(sub(k, mul(T[0], dot(k, T[0])))); for (let i = 0; i < n; i++) { k = nor(sub(k, mul(T[i], dot(k, T[i])))); N.push(k); B.push(cross(T[i], k)); } return { T, N, B }; }
+// Tubo lungo una spezzata: r numero o funzione di t in 0..1; a(t) valore libero; oval = [kN, kB]
+function tube(g, P, r, seg = 24, a = t => t, oval) {
+  const f = frames(P), n = P.length - 1, R = typeof r === 'function' ? r : () => r;
+  return g.grid(n, seg, (u, v, i) => { const w = v * TAU, c = Math.cos(w), s = Math.sin(w), rr = R(u), kn = oval ? oval(u)[0] : 1, kb = oval ? oval(u)[1] : 1, d = 1e-3, sl = (R(Math.min(1, u + d)) - R(Math.max(0, u - d))) / (2 * d) / (len(sub(P[Math.min(n, i + 1)], P[Math.max(0, i - 1)])) * n / 2 || 1);
+    const m = nor(add(add(mul(f.N[i], c / kn), f.B[i], s / kb), f.T[i], -sl * .8)); return [add(add(P[i], f.N[i], c * rr * kn), f.B[i], s * rr * kb), m, a(u), v]; });
+}
+const base = d => { d = nor(d); const x = nor(Math.abs(d[2]) < .9 ? cross([0, 0, 1], d) : cross([0, 1, 0], d)); return [x, cross(d, x), d]; };
+// Solido di rivoluzione: profilo [[raggio, quota], ...] attorno all'asse o + d. soft = normali sfumate. arc = porzione di giro [da, a]
+function lathe(g, o, d, prof, seg = 32, soft = false, aux = -1, arc) {
+  const [X, Y, Z] = base(d), [a0, a1] = arc || [0, TAU], pt = (r, h, w) => add(add(add(o, X, r * Math.cos(w)), Y, r * Math.sin(w)), Z, h), nn = (i) => { const a = prof[i], b = prof[i + 1], x = b[1] - a[1], y = a[0] - b[0], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, m = prof.length - 1;
+  for (let i = 0; i < m; i++) { const c = nn(i), p = soft && i ? nn(i - 1) : c, q = soft && i < m - 1 ? nn(i + 1) : c, A = [(c[0] + p[0]) / 2, (c[1] + p[1]) / 2], B = [(c[0] + q[0]) / 2, (c[1] + q[1]) / 2];
+    g.grid(1, seg, (u, v) => { const w = a0 + (a1 - a0) * v, k = u ? B : A, e = prof[i + (u ? 1 : 0)], r = add(mul(X, Math.cos(w)), Y, Math.sin(w)); return [pt(e[0], e[1], w), nor(add(mul(r, k[0]), Z, k[1])), aux, v]; }); }
+  return g;
+}
+const cyl = (g, a, b, r, seg = 20, aux = -1) => { const L = len(sub(b, a)); return lathe(g, a, sub(b, a), [[0, 0], [r, 0], [r, L], [0, L]], seg, false, aux); };
+function box(g, c, s, X = [1, 0, 0], Y = [0, 1, 0], aux = -1) { const Z = cross(X, Y), h = mul(s, .5); for (const [n, u, v, a, b, k] of [[X, Y, Z, h[1], h[2], h[0]], [Y, Z, X, h[2], h[0], h[1]], [Z, X, Y, h[0], h[1], h[2]]]) for (const q of [1, -1]) { const o = add(c, n, k * q); g.grid(1, 1, (i, j) => [add(add(o, u, (i * 2 - 1) * a * q), v, (j * 2 - 1) * b), mul(n, q), aux, 0]); } return g; }
+// Prisma da un contorno chiuso nel piano (U, V): poly = [[u, v]...] convesso o quasi, spessore h lungo n
+function prism(g, o, U, V, poly, h, aux = -1) { const n = nor(cross(U, V)), P = poly.map(q => add(add(o, U, q[0]), V, q[1])), m = P.length, c = mul(P.reduce((a, b) => add(a, b)), 1 / m); for (const [k, s] of [[h, 1], [0, -1]]) { const b = P.map(p => g.p(add(p, n, k), mul(n, s), aux, 0)), z = g.p(add(c, n, k), mul(n, s), aux, 0); for (let i = 0; i < m; i++) g.i.push(z, b[i], b[(i + 1) % m]); } for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % m], q = nor(cross(sub(b, a), n)); const w = [g.p(a, q, aux, 0), g.p(b, q, aux, 0), g.p(add(b, n, h), q, aux, 0), g.p(add(a, n, h), q, aux, 0)]; g.quad(...w); } return g; }
+const hexa = (r, k = 6, t = 0) => Array.from({ length: k }, (_, i) => [r * Math.cos(t + i / k * TAU), r * Math.sin(t + i / k * TAU)]);
+const bolt = (g, o, d, r = .0055, h = .006) => { const [X, Y] = base(d); lathe(g, o, d, [[0, 0], [r * 1.5, 0], [r * 1.5, .0012], [0, .0012]], 14); return prism(g, add(o, nor(d), .0012), X, Y, hexa(r), h); };
+// Contorno ovale (superellisse) e guscio estruso lungo X per i silenziatori
+const oval = (w, h, a, p = 2.5) => { const c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** p + Math.abs(s) ** p) ** (-1 / p); return [c * k * w / 2, s * k * h / 2]; };
+function can(g, x0, x1, y, z, w, h, seg = 56, aux = t => t, lip = 0) { return g.surf(lip ? 14 : 6, seg, (u, v) => { const q = oval(w, h, v * TAU), e = lip ? 1 + lip * (smooth(.06, 0, u) + smooth(.94, 1, u)) : 1; return [x0 + (x1 - x0) * u, y + q[0] * e, z + q[1] * e]; }, (u, v) => [aux(u), v]); }
+function ovalPlate(g, x, y, z, w, h, seg = 56, s = 1, aux = -1) { const c = g.p([x, y, z], [s, 0, 0], aux, 0); let f = 0; for (let i = 0; i <= seg; i++) { const q = oval(w, h, i / seg * TAU), k = g.p([x, y + q[0], z + q[1]], [s, 0, 0], aux, 1); if (i) g.i.push(c, f, k); f = k; } return g; }
+// Ruota dentata semplice
+function gear(g, o, d, r, w, z, aux = -1) { const [X, Y, Z] = base(d), P = []; for (let i = 0; i < z; i++) for (const [t, k] of [[0, .955], [.22, .965], [.34, 1.03], [.62, 1.03], [.76, .965]]) { const a = (i + t) / z * TAU; P.push([r * k * Math.cos(a), r * k * Math.sin(a)]); } return prism(g, add(o, Z, -w / 2), X, Y, P, w, aux); }
+
+// ===== scene.js
+// ---------------------------------------------------------------- scena: motore, scarichi, carrozzeria
+// kind: solid = pieno; shell = guscio (si vede l'interno, la parete vicina e' vetro o metallo); ghost = sagoma
+const MAT = { steel: { c: [.62, .64, .67], m: 1, r: .28 }, iron: { c: [.20, .205, .215], m: .55, r: .62 }, alu: { c: [.70, .71, .73], m: .9, r: .42 }, crown: { c: [.46, .45, .44], m: .8, r: .5 }, inox: { c: [.66, .65, .63], m: 1, r: .24, k: 1 }, cast: { c: [.34, .31, .29], m: .7, r: .6, k: 1 }, alsteel: { c: [.55, .56, .57], m: .85, r: .45, k: 1 }, plastic: { c: [.045, .048, .055], m: 0, r: .5 }, rubber: { c: [.03, .03, .033], m: 0, r: .85 }, brass: { c: [.80, .58, .28], m: 1, r: .3 }, white: { c: [.82, .82, .80], m: 0, r: .35 }, perf: { c: [.60, .60, .60], m: 1, r: .35, k: 2 }, brick: { c: [.52, .47, .40], m: .1, r: .85, k: 3 }, foil: { c: [.62, .62, .62], m: 1, r: .4, k: 3 }, braid: { c: [.62, .62, .63], m: 1, r: .38, k: 4 }, wool: { c: [.50, .43, .30], m: 0, r: .95, k: 5 }, belt: { c: [.05, .05, .055], m: 0, r: .7, k: 6 }, blue: { c: [.05, .16, .42], m: .3, r: .35 }, red: { c: [.62, .06, .05], m: .3, r: .35 }, plate: { c: [.5, .5, .5], m: .9, r: .45 }, glass: { c: [.7, .8, .9], m: 0, r: .1 }, tyre: { c: [.10, .11, .12], m: 0, r: .8 }, rim: { c: [.60, .66, .74], m: 0, r: .3 }, car: { c: [.42, .58, .80], m: 0, r: .2 } };
+function buildScene(core) {
+  const items = [], bag = {}, E = core.eng, mm = p => mul(p, .001), G = core.geo, X0 = E.x / 1000, Zc = E.z / 1000, deck = Zc + E.deck / 1000, CY = E.y.map(y => y / 1000), rk = E.stroke / 2000, rl = E.rod / 1000, spec = core.spec;
+  const st = (mat, kind = 'solid', cfg = 0) => { const k = mat + kind + cfg; return (bag[k] ||= (items.push({ g: new Geo(), mat, kind, cfg }), items.at(-1))).g; };   // forme ferme, unite per materiale
+  const mv = (mat, m, kind = 'solid', cfg = 0, id) => { const it = { g: new Geo(), mat, kind, cfg, m, id }; items.push(it); return it.g; };                       // forme in movimento: m(stato) -> matrice
+  // ------------------------------------------------ matrici
+  const M = (X, Y, Z, o) => new Float32Array([X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, o[0], o[1], o[2], 1]);
+  const rotY = (a, o) => M([Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)], o); // porta +Z verso +X
+  const pistonZ = th => rk * Math.cos(th) + Math.sqrt(rl * rl - (rk * Math.sin(th)) ** 2), rad = PI / 180;
+  // ------------------------------------------------ albero motore
+  const ck = mv('steel', s => rotY(s.th * rad, [X0, 0, Zc])), ph = [0, PI, PI, 0], mains = [CY[0] + .039, (CY[0] + CY[1]) / 2, (CY[1] + CY[2]) / 2, (CY[2] + CY[3]) / 2, CY[3] - .039]; for (const y of mains) cyl(ck, [0, y - .0105, 0], [0, y + .0105, 0], .0235, 28);
+  CY.forEach((y, c) => { const s = ph[c] ? -1 : 1; cyl(ck, [0, y - .011, s * rk], [0, y + .011, s * rk], .0205, 26); for (const k of [-1, 1]) { const P = []; for (let i = 0; i <= 14; i++) { const a = -1.75 + 3.5 * i / 14; P.push([.029 * Math.sin(a), s * (rk + .0275 * Math.cos(a))]); } for (let i = 0; i <= 18; i++) { const a = PI - 1.12 + 2.24 * i / 18; P.push([.064 * Math.sin(a), s * .062 * Math.cos(a)]); } prism(ck, [0, y + k * .0195 - .006, 0], s > 0 ? [0, 0, 1] : [1, 0, 0], s > 0 ? [1, 0, 0] : [0, 0, 1], P.map(q => s > 0 ? [q[1], q[0]] : q), .0085); } });
+  cyl(ck, [0, mains[0], 0], [0, .418, 0], .0135, 20); cyl(ck, [0, .028, 0], [0, mains[4], 0], .026, 24); lathe(ck, [0, .008, 0], [0, 1, 0], [[.03, 0], [.108, 0], [.108, .004], [.117, .004], [.117, .016], [.108, .016], [.104, .022], [.03, .022], [.03, 0]], 72); gear(ck, [0, .018, 0], [0, 1, 0], .1185, .011, 108);
+  const ckb = mv('iron', s => rotY(s.th * rad, [X0, 0, Zc])); gear(ckb, [0, .391, 0], [0, 1, 0], .0285, .022, 22); lathe(ckb, [0, .406, 0], [0, 1, 0], [[0, 0], [.066, 0], [.066, .003], [.061, .006], [.066, .009], [.061, .012], [.066, .015], [.066, .018], [.03, .018], [.03, .012], [0, .012]], 48);
+  // ------------------------------------------------ bielle, pistoni, spinotti
+  CY.forEach((y, c) => { const a0 = ph[c], rodM = s => { const a = s.th * rad + a0, x = rk * Math.sin(a), z = rk * Math.cos(a), d = [-x / rl, 0, Math.sqrt(1 - (x / rl) ** 2)]; return M([d[2], 0, -d[0]], [0, 1, 0], d, [X0 + x, y, Zc + z]); };
+    const r = mv('iron', rodM), ring = (z, ro, ri, w) => lathe(r, [0, -w / 2, z], [0, 1, 0], [[ri, 0], [ro, 0], [ro, w], [ri, w], [ri, 0]], 30); ring(0, .0275, .0207, .019); ring(rl, .0142, .0092, .019); for (const [w, t, k] of [[.017, .0045, 0], [.0035, .0165, 1]]) { const h0 = .0255, h1 = rl - .0125; for (const q of k ? [-1, 1] : [0]) r.grid(1, 4, (u, v, i, j) => { const s = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]][j], ww = k ? w / 2 : (.0115 - .004 * u), xc = q * (.0105 - .0035 * u), tt = t / 2; return [[xc + s[0] * ww, s[1] * tt, h0 + (h1 - h0) * u], nor([s[0], s[1], 0])]; }); }
+    for (const k of [-1, 1]) cyl(r, [k * .0225, 0, -.021], [k * .0225, 0, .012], .0045, 12);
+    const pm = s => { const z = Zc + pistonZ(s.th * rad + a0); return M([1, 0, 0], [0, 1, 0], [0, 0, 1], [X0, y, z]); }, p = mv('alu', pm), R = .0357, h = E.comp / 1000;
+    lathe(p, [0, 0, 0], [0, 0, 1], [[R * .99, -.021], [R, -.004], [R, h - .0165], [R - .0026, h - .0165], [R - .0026, h - .0135], [R, h - .0135], [R, h - .0112], [R - .0026, h - .0112], [R - .0026, h - .0097], [R, h - .0097], [R, h - .0066], [R - .0026, h - .0066], [R - .0026, h - .0052], [R, h - .0052], [R, h - .0008], [R - .0008, h]], 48); lathe(p, [0, 0, 0], [0, 0, 1], [[R - .004, h - .0055], [R - .0035, -.021], [R * .99, -.021]], 40);
+    lathe(mv('crown', pm), [0, 0, 0], [0, 0, 1], [[R - .0008, h], [R * .8, h], [R * .72, h - .0016], [0, h - .0018]], 48); lathe(mv('steel', pm), [0, 0, 0], [0, 0, 1], [[R + .0002, h - .0133], [R + .0002, h - .0115]], 48); const pin = mv('steel', pm); lathe(pin, [0, 0, 0], [0, 0, 1], [[R + .0002, h - .0065], [R + .0002, h - .0053]], 48); cyl(pin, [0, -.029, 0], [0, .029, 0], .009, 20); });
+  // ------------------------------------------------ basamento sezionato: resta la meta' posteriore, con le canne
+  { const g = st('iron'), bore = .0362, y0 = CY[3] - .052, y1 = CY[0] + .052, xm = y => { for (const c of CY) if (Math.abs(y - c) < bore) return X0 + Math.sqrt(bore * bore - (y - c) ** 2); return X0; }, xb = X0 + .074, ys = []; for (let i = 0; i <= 150; i++) ys.push(y0 + (y1 - y0) * i / 150); for (const c of CY) ys.push(c - bore, c + bore); ys.sort((a, b) => a - b); const zb = Zc + .068, m = ys.length - 1;
+    g.grid(m, 1, (u, v, i, j) => [[j ? xb : xm(ys[i]), ys[i], deck], [0, 0, 1], -1, .5]); g.grid(m, 1, (u, v, i, j) => [[j ? xb : xm(ys[i]), ys[i], zb], [0, 0, -1], -1, .5]); g.grid(1, 1, (u, v) => [[xb, y0 + (y1 - y0) * v, zb + (deck - zb) * u], [1, 0, 0], -1, .5]); for (const [y, s] of [[y0, -1], [y1, 1]]) g.grid(1, 1, (u, v) => [[X0 + (xb - X0) * v, y, zb + (deck - zb) * u], [0, s, 0], -1, .5]);
+    let e = y0; for (const c of [...CY].reverse().concat(y1 + bore)) { const a = e, b = c - bore; if (b > a + 1e-4) st('plate').grid(1, 1, (u, v) => [[X0, a + (b - a) * v, zb + (deck - zb) * u], [-1, 0, 0], -1, .5]); e = c + bore; }
+    for (const y of CY) lathe(st('steel'), [X0, y, zb], [0, 0, 1], [[bore, deck - zb], [bore, 0]], 36, false, -1, [-PI / 2, PI / 2]);
+    st('iron').surf(24, 14, (u, v) => { const a = (.02 + .98 * u) * PI * .5; return [X0 + .006 + .098 * Math.sin(a) ** .8, y0 + (y1 - y0) * v, zb - (zb - Zc + .055) * (1 - Math.cos(a)) * 1]; }); st('alu').surf(20, 10, (u, v) => [X0 - .01 + .11 * Math.cos(u * PI * .5) ** .5, y0 + (y1 - y0) * v, Zc - .055 - .092 * Math.sin(u * PI * .5) ** .8]);
+    for (const y of mains) prism(st('iron'), [X0, y - .008, Zc], [0, 0, 1], [1, 0, 0], [[.066, 0], [.066, .09], [-.03, .085], [-.042, .03], [-.042, 0], [-.024, 0], ...Array.from({ length: 9 }, (_, i) => [-.0242 * Math.cos(i / 8 * PI), .0242 * Math.sin(i / 8 * PI)]), [.024, 0]], .016); }
+  // ------------------------------------------------ testata in vetro, sedi, valvole, camme
+  const va = E.vAng * rad, ax = { i: [Math.sin(va), 0, Math.cos(va)], e: [-Math.sin(va), 0, Math.cos(va)] }, en = spec.eng, rb = .015, vtop = .1, cam = {};
+  const lift = (t, phi) => { const [o, c, L] = t === 'i' ? [360 - en.IVO, 540 + en.IVC, en.Li] : [180 - en.EVO, 360 + en.EVC, en.Le], x = (phi - o) / (c - o); return x <= 0 || x >= 1 ? 0 : L * Math.sin(PI * x) ** 1.45; };
+  const FIRE = [0, 540, 180, 360], phiOf = (th, c) => mod(th - FIRE[c], 720); st('glass', 'ghost').surf(26, 30, (u, v) => { const a = v * TAU, q = oval(.166, .112, a, 5); return [X0 + q[0], CY[3] - .056 + (CY[0] - CY[3] + .112) * u, deck + .058 + q[1]]; }); st('glass', 'ghost').surf(26, 30, (u, v) => { const q = oval(.176, .066, v * TAU, 4); return [X0 + q[0], CY[3] - .05 + (CY[0] - CY[3] + .1) * u, deck + .148 + q[1]]; });
+  for (const t of ['i', 'e']) { const s = t === 'i' ? 1 : -1, A = ax[t], hx = X0 + s * .0178, hz = deck + .0082, C = cam[t] = add([hx, 0, hz], A, vtop + rb), rv = (t === 'i' ? E.dInt : E.dExh) / 2000, dir = t === 'e' ? 1 : -1, shaft = mv('steel', q => rotY(dir * q.th * rad / 2, [C[0], 0, C[2]])), af = Math.atan2(-A[0], -A[2]);
+    cyl(shaft, [0, CY[3] - .045, 0], [0, t === 'e' ? .4 : CY[0] + .04, 0], .0112, 22); gear(shaft, [0, CY[3] - .036, 0], [0, 1, 0], .0572, .011, 40);
+    CY.forEach((y, c) => { const P = [], n = 96, h = a => rb + lift(t, mod(dir * 2 * (af - a) / rad - FIRE[c], 720)); for (let k = 0; k < n; k++) { const a = k / n * TAU, e = .004, H = h(a), d = (h(a + e) - h(a - e)) / 2 / e; P.push([H * Math.cos(a) - d * Math.sin(a), H * Math.sin(a) + d * Math.cos(a)]); } // profilo per piattello piano: inviluppo delle tangenti
+      for (const k of [-1, 1]) { const dy = k * (t === 'i' ? .0146 : .0136); prism(shaft, [0, y + dy - .006, 0], [0, 0, 1], [1, 0, 0], P, .012); const o = [hx, y + dy, hz], B = base(A), VM = q => { const l = lift(t, phiOf(q.th, c)); return M(B[0], B[1], A, add(o, A, -l)); }, vv = mv(t === 'i' ? 'steel' : 'cast', VM, 'solid', 0, 'v' + t);
+        lathe(vv, [0, 0, 0], [0, 0, 1], [[0, 0], [rv * .93, 0], [rv, .0007], [rv, .0018], [rv * .86, .0036], [rv * .52, .0062], [.0052, .0115], [.003, .019], [.003, E.vLen / 1000]], 30, true, t === 'e' ? -2 : -1); lathe(mv('steel', VM), [0, 0, 0], [0, 0, 1], [[.0035, .084], [.0115, .084], [.0115, .0865], [.0142, .0865], [.0142, vtop], [0, vtop]], 26);
+        const sp = [], n1 = 74; for (let i = 0; i <= n1; i++) { const w = i / n1 * TAU * 5.5; sp.push([.0098 * Math.cos(w), .0098 * Math.sin(w), i / n1]); } const sg = mv('iron', q => { const l = lift(t, phiOf(q.th, c)), H = .036 - l; return M(B[0], B[1], mul(A, H), add(o, A, .048)); }), fz = .036; { const f = sp.map(p => [p[0], p[1], p[2] * fz]), F = frames(f); sg.grid(n1, 6, (u, v, i) => { const w = v * TAU, q = add(mul(F.N[i], Math.cos(w)), F.B[i], Math.sin(w)), p = add(f[i], q, .0014); return [[p[0], p[1], p[2] / fz], nor(q)]; }); }
+        lathe(st('steel'), add(o, A, -.0004), A, [[rv * .985, 0], [rv * 1.09, 0], [rv * 1.09, .005], [rv * .84, .005], [rv * .985, 0]], 28); lathe(st('brass'), add(o, A, .026), A, [[.0033, 0], [.0055, 0], [.0055, .021], [.0033, .021]], 14); } }); }
+  CY.forEach(y => { const z = deck + .011; cyl(st('steel'), [X0, y, z], [X0, y, z + .016], .006, 16); cyl(st('steel'), [X0, y, z - .003], [X0, y, z], .0013, 8); const [U, V] = base([0, 0, 1]); prism(st('steel'), [X0, y, z + .016], U, V, hexa(.0095), .012); lathe(st('white'), [X0, y, z + .028], [0, 0, 1], [[.0065, 0], [.0065, .012], [.0052, .016], [.0052, .03], [0, .03]], 18); lathe(st('plastic'), [X0, y, z + .05], [0, 0, 1], [[.0095, 0], [.0095, .082], [.013, .088], [.013, .112], [0, .112]], 18); box(st('plastic'), [X0 + .012, y, z + .158], [.05, .026, .018]); });
+  // cinghia: albero motore -> camma di scarico (l'altra camma e' mossa dagli ingranaggi)
+  { const p = mv('iron', q => rotY(q.th * rad / 2, [cam.e[0], 0, cam.e[2]])); gear(p, [0, .391, 0], [0, 1, 0], .057, .02, 44); lathe(p, [0, .381, 0], [0, 1, 0], [[.01, 0], [.02, 0], [.02, .022], [.01, .022]], 20); const a = [X0, Zc], b = [cam.e[0], cam.e[2]], ra = .0302, rc = .0587, d = Math.hypot(b[0] - a[0], b[1] - a[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.acos((ra - rc) / d), L = []; const arc = (c, r, s, e, n) => { for (let i = 0; i <= n; i++) { const t = s + (e - s) * i / n; L.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); } }; arc(b, rc, w - q, w + q, 30); arc(a, ra, w + q, w - q + TAU, 24); L.push(L[0]); const g = st('belt'); let s = 0; const S = L.map((p, i) => i ? s += Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0), n = L.length - 1; for (const k of [1, -1]) g.grid(n, 1, (u, v, i, j) => { const p = L[i], e = L[Math.min(n, i + 1)], f = L[Math.max(0, i - 1)], t = nor([e[0] - f[0], 0, e[1] - f[1]]), m = [t[2] * k, 0, -t[0] * k]; return [[p[0] + m[0] * .0012, .381 + .02 * j, p[1] + m[2] * .0012], m, S[i], 9]; }); }
+  // ------------------------------------------------ aspirazione
+  { const I = G.intake, g = st('plastic', 'shell'); I.run.forEach(r => tube(g, r.p.map(mm), .0205, 22, () => -1)); I.port.forEach(r => tube(st('alu', 'shell'), r.p.map(mm), t => .0195 - .003 * t, 20, () => -1)); const a = mm(I.plenum.a), b = mm(I.plenum.b), L = len(sub(b, a)); lathe(g, a, sub(b, a), [[.026, -.004], [.03, 0], [.052, .02], [.053, L - .02], [.04, L], [0, L + .004]], 40, true, -1); tube(g, I.duct.p.map(mm), .0285, 24, () => -1); tube(g, I.snork.p.map(mm), .031, 24, () => -1); const c = mm(I.box.c), s = mul(I.box.s, .001); g.surf(16, 36, (u, v) => { const q = oval(s[0], s[1], v * TAU, 5), k = 1 - .1 * Math.abs(2 * u - 1) ** 6; return [c[0] + q[0] * k, c[1] + q[1] * k, c[2] + s[2] * (u - .5)]; }, () => [-1, 0]);
+    lathe(st('alu', 'shell'), [.062, -.004, .5505], [0, 1, 0], [[.0265, 0], [.0265, .05]], 30, false, -1); lathe(mv('brass', q => { const a = (6 + 80 * q.load) * rad; return M([1, 0, 0], [0, Math.cos(a - PI / 2), Math.sin(a - PI / 2)], [0, -Math.sin(a - PI / 2), Math.cos(a - PI / 2)], [.062, .02, .5505]); }), [0, 0, -.0008], [0, 0, 1], [[0, 0], [.0238, 0], [.0238, .0016], [0, .0016]], 30);
+    CY.forEach(y => { const o = [X0 + .118, y, deck + .092], d = nor([-.62, 0, -.5]); lathe(st('blue'), o, mul(d, -1), [[.0035, -.03], [.0055, -.012], [.007, -.008], [.007, .012], [.0052, .016], [.0052, .032]], 16); }); cyl(st('alu'), [X0 + .143, CY[3] - .03, deck + .112], [X0 + .143, CY[0] + .03, deck + .112], .0085, 18); }
+  // ------------------------------------------------ scarichi
+  const segs = Object.fromEntries(['stock', 'open'].map(c => [c, Object.fromEntries(core.cfg[c].segs.map(s => [s.id, s]))])), sx = (c, id) => { const s = segs[c][id]; return t => s.o + clamp(t) * (s.n - 1); };
+  const flangeV = (g, y, z, x, w, h, t) => { const P = Array.from({ length: 26 }, (_, i) => oval(w, h, i / 26 * TAU, 2.1)); prism(g, [x - t, y, z], [0, 1, 0], [0, 0, 1], P, t); for (const s of [-1, 1]) bolt(st('brass', 'solid', g.cf || 0), [x - t, y + s * w * .39, z - s * h * .12], [-1, 0, 0], .0052, .007); };
+  const shellTube = (cfg, c, id, P, r, mat, f = t => t, seg = 28) => { const a = sx(c, id); return tube(st(mat, 'shell', cfg), P.map(mm), r, seg, t => a(f(t))); }, clamp2 = (cfg, P, r) => { const [a, b] = P; const d = nor(sub(b, a)); lathe(st('steel', 'solid', cfg), add(a, d, -.009), d, [[r, 0], [r + .006, 0], [r + .008, .004], [r + .008, .014], [r + .006, .018], [r, .018]], 32); const k = base(d)[0]; cyl(st('steel', 'solid', cfg), add(add(a, k, r + .012), base(d)[1], -.016), add(add(a, k, r + .012), base(d)[1], .016), .004, 10); };
+  const probe = (cfg, o, d) => { d = nor(d); const [U, V] = base(d), g = st('steel', 'solid', cfg); lathe(g, o, d, [[0, -.016], [.005, -.014], [.006, 0], [.0115, 0], [.0115, .007], [.009, .007]], 18); prism(g, add(o, d, .007), U, V, hexa(.0125), .009); cyl(g, add(o, d, .016), add(o, d, .044), .0078, 18); const h = add(o, d, .044); tube(st('rubber', 'solid', cfg), [h, add(h, d, .02), add(add(h, d, .045), [.012, .01, .012]), add(add(h, d, .06), [.03, .03, .04])], .0032, 10, () => -1); };
+  const hang = (cfg, x, y, z, r) => { const g = st('steel', 'solid', cfg); tube(g, [[x, y, z + r], [x, y + .022, z + r + .012], [x, y + .055, z + r + .014]], .0045, 10, () => -1); box(st('rubber', 'solid', cfg), [x, y + .05, z + r + .034], [.022, .026, .052]); };
+  const portMat = 'alu', portL = G.port[0].L; for (const [cfg, c, R] of [[1, 'stock', G.stock.run], [2, 'open', G.mod.prim]]) G.port.forEach((p, i) => { const a = sx(c, 'p' + (i + 1)), Lt = segs[c]['p' + (i + 1)].L * 1000, k = portL / Lt; tube(st(portMat, 'shell', cfg), p.p.map(mm), t => .0142 + .0034 * t, 24, () => -1); tube(st(cfg === 1 ? 'cast' : 'inox', 'shell', cfg), R[i].p.map(mm), cfg === 1 ? t => .0205 : t => .019, 28, t => a(k + (1 - k) * t)); });
+  { // originale: collettore corto in ghisa e catalizzatore in un pezzo solo
+    const g = G.stock, m = g.muf, cs = 'stock', a = mm(g.cat.a), b = mm(g.cat.b), ax1 = nor(sub(b, a)), fl = st('cast', 'solid', 1); fl.cf = 1; CY.forEach(y => flangeV(fl, y, .645, X0 - .08, .062, .05, .01)); const ci = sx(cs, 'cin'), cb = sx(cs, 'cat');
+    lathe(st('cast', 'shell', 1), add(a, ax1, -.052), ax1, [[.034, 0], [.043, .014], [.0555, .046]], 44, true, ci(.5)); lathe(st('alsteel', 'shell', 1), add(a, ax1, -.006), ax1, [[.0555, 0], [.0575, .004], [.0575, .045], [.0565, .05], [.0575, .055], [.0575, .131], [.0555, .137]], 48, true, sx(cs, 'line')(0)); lathe(st('alsteel', 'shell', 1), add(b, ax1, .001), ax1, [[.0555, 0], [.052, .008], [.035, .024], [.0245, .036]], 44, true, sx(cs, 'line')(0));
+    const br = st('brick', 'shell', 1); br.grid(10, 48, (u, v) => { const [U, V] = base(ax1), w = v * TAU, q = add(mul(U, Math.cos(w)), V, Math.sin(w)); return [add(mix3(a, b, u), q, .0522), q, cb(u), v]; }); probe(1, add(add(a, ax1, -.028), [-.044, .014, .004]), [-1, .35, .25]); probe(1, [-.332, .205, .318], [-1, .2, .1]);
+    const L = g.line, n = L.p.length - 1, r = .02375, S = x => { const k = L.p.findIndex(p => p[0] >= x); return k / n; }; shellTube(1, cs, 'line', L.p, r, 'alsteel'); const cut = (x0, x1) => L.p.filter(p => p[0] >= x0 && p[0] <= x1 && p[2] < 300), la = sx(cs, 'line');
+    clamp2(1, L.p.filter(p => p[0] > -62 && p[2] < 230).slice(0, 2).map(mm), r); { const f = cut(-28, 132); tube(st('braid', 'shell', 1), f.map(mm), t => .0325 - .006 * (smooth(.1, 0, t) + smooth(.9, 1, t)), 32, t => la(S(-28) + (S(132) - S(-28)) * t)); }
+    { const x0 = g.res.a[0] / 1000, x1 = g.res.b[0] / 1000, z = g.res.a[2] / 1000, R = g.res.D / 2000, W = la((S(1010) + S(1290)) / 2); lathe(st('alsteel', 'shell', 1), [x0, 0, z], [1, 0, 0], [[r, -.012], [r + .004, 0], [R * .8, .012], [R, .026], [R, x1 - x0 - .026], [R * .8, x1 - x0 - .012], [r + .004, x1 - x0], [r, x1 - x0 + .012]], 44, true, W); lathe(st('wool', 'shell', 1), [x0 + .024, 0, z], [1, 0, 0], [[R - .003, 0], [R - .003, x1 - x0 - .048]], 40, false, W); tube(st('perf', 'shell', 1), [[x0 + .02, 0, z], [(x0 + x1) / 2, 0, z], [x1 - .02, 0, z]], r + .0006, 36, t => t * (x1 - x0 - .04)); }
+    const [xa, xb1, xc, xd] = m.x.map(x => x / 1000), y = m.y / 1000, z = m.z / 1000, w = m.w / 1000, h = m.h / 1000, ch = sx(cs, 'tc'), am = () => ch(.4); can(st('alsteel', 'shell', 1), xa, xd, y, z, w, h, 60, am, .025); for (const [x, s] of [[xa, -1], [xd, 1]]) ovalPlate(st('alsteel', 'shell', 1), x, y, z, w, h, 60, s, ch(.4)); for (const x of [xb1, xc]) for (const s of [-1, 1]) ovalPlate(st('plate', 'solid', 1), x + s * .0007, y, z, w * .975, h * .97, 56, s, -1);
+    tube(st('perf', 'shell', 1), g.line.p.filter(p => p[0] > 2620).map(mm), r + .0004, 30, t => t * .26); tube(st('perf', 'shell', 1), g.ret.p.map(mm), .0212, 28, t => t * .14); shellTube(1, cs, 'tail', g.tail.p, .0213, 'alsteel'); hang(1, 1.42, .01, z * 0 + .258, r); hang(1, 2.7, y, z, h / 2); hang(1, 3.03, y, z, h / 2); }
+  { // modificato: 4-2-1, flessibile, 200 celle, risonatore, Y, valvola, zaino a tre passaggi, due terminali
+    const g = G.mod, m = g.muf, c = 'open', d = spec.mod, fl = st('inox', 'solid', 2); { const P = []; const y0 = CY[3] - .034, y1 = CY[0] + .034; for (const [y, z] of [[y0, .626], [y0 + .012, .618], [y1 - .012, .618], [y1, .626], [y1, .664], [y1 - .012, .672], [y0 + .012, .672], [y0, .664]]) P.push([y, z]); prism(fl, [X0 - .09, 0, 0], [0, 1, 0], [0, 0, 1], P, .01); CY.forEach(y => { for (const s of [-1, 1]) bolt(st('brass', 'solid', 2), [X0 - .09, y + s * .03, .645 - s * .012], [-1, 0, 0], .0052, .007); }); }
+    const cone = (id, C, r0, r1) => { const a = mm(C.a), b = mm(C.b), q = sub(b, a), L = len(q), s = sx(c, id); tube(st('inox', 'shell', 2), [0, .2, .4, .6, .8, 1].map(t => mix3(a, b, t)), t => r0 + (r1 - r0) * smooth(0, 1, t), 36, t => s(t), t => id === 'jc' ? [1, 1 + .34 * (1 - smooth(0, .9, t))] : [1, 1 + .28 * (1 - smooth(0, .9, t))]); };
+    cone('ja', g.colA, .0285, .0222); cone('jb', g.colB, .0285, .0222); cone('jc', g.col, .0315, .0254); shellTube(2, c, 'sa', g.sec[0].p, .02225, 'inox'); shellTube(2, c, 'sb', g.sec[1].p, .02225, 'inox'); shellTube(2, c, 'fd', g.front.p, .0254, 'inox'); { const f = g.front.p.filter(p => p[0] > g.flex[0] - 4 && p[0] < g.flex[1] + 4), s = sx(c, 'fd'); if (f.length > 3) tube(st('braid', 'shell', 2), f.map(mm), t => .0345 - .006 * (smooth(.1, 0, t) + smooth(.9, 1, t)), 32, t => s(.1 + .6 * t)); }
+    const a = mm(g.cat.a), b = mm(g.cat.b), q = nor(sub(b, a)), L = len(sub(b, a)), R = .0508; lathe(st('inox', 'shell', 2), a, q, [[.0254, 0], [.031, L * .08], [.048, L * .22], [R + .0022, L * .28], [R + .0022, L * .72], [.048, L * .78], [.031, L * .92], [.0254, L]], 48, true, sx(c, 'mp')(0)); { const s = sx(c, 'kat'), [U, V] = base(q); st('foil', 'shell', 2).grid(10, 48, (u, v) => { const w = v * TAU, e = add(mul(U, Math.cos(w)), V, Math.sin(w)); return [add(add(a, q, L * (.28 + .44 * u)), e, R), e, s(u), v]; }); } probe(2, add(add(a, q, L * .1), [0, .02, .03]), [0, .5, .9]); probe(2, add(add(b, q, -L * .06), [0, .018, .03]), [0, .5, .9]);
+    const mp = g.mp, S = x => mp.p.findIndex(p => p[0] >= x) / (mp.p.length - 1), ma = sx(c, 'mp'), r = .0254; shellTube(2, c, 'mp', mp.p, r, 'inox'); clamp2(2, mp.p.slice(0, 2).map(mm), r); clamp2(2, mp.p.filter(p => p[0] > 1700).slice(0, 2).map(mm), r); clamp2(2, g.front.p.slice(0, 2).map(mm), r);
+    { const x0 = g.res.a[0] / 1000, x1 = g.res.b[0] / 1000, z = g.res.a[2] / 1000, R = g.res.D / 2000, W = ma(S(1180)); lathe(st('inox', 'shell', 2), [x0, 0, z], [1, 0, 0], [[r, -.02], [r + .003, -.004], [R * .82, .016], [R, .034], [R, x1 - x0 - .034], [R * .82, x1 - x0 - .016], [r + .003, x1 - x0 + .004], [r, x1 - x0 + .02]], 48, true, W); lathe(st('wool', 'shell', 2), [x0 + .03, 0, z], [1, 0, 0], [[R - .002, 0], [R - .002, x1 - x0 - .06]], 44, false, W); tube(st('perf', 'shell', 2), [[x0 + .02, 0, z], [(x0 + x1) / 2, 0, z], [x1 - .02, 0, z]], r + .0006, 40, t => t * (x1 - x0 - .04)); }
+    const yc = mm(mp.p.at(-1)), my = mm(g.mi.p[0]), by = mm(g.by.p[0]), ys = sx(c, 'yy'), cy = mul(add(my, by), .5); tube(st('inox', 'shell', 2), [0, .25, .5, .75, 1].map(t => mix3(yc, cy, t)), t => .0254 + .004 * smooth(0, 1, t), 36, t => ys(t), t => [1, 1 + .62 * smooth(0, 1, t)]); shellTube(2, c, 'mi', g.mi.p.filter(p => p[0] < 2664), .0254, 'inox', t => t * .4);
+    const X = m.x.map(x => x / 1000), y = m.y / 1000, z = m.z / 1000, w = m.w / 1000, h = m.h / 1000, ch = sx(c, 'tc'); can(st('inox', 'shell', 2), X[0], X[3], y, z, w, h, 60, () => ch(.4), .025); can(st('wool', 'shell', 2), X[1] + .002, X[2] - .002, y, z, w * .97, h * .965, 56, () => ch(.4)); for (const [x, s] of [[X[0], -1], [X[3], 1]]) ovalPlate(st('inox', 'shell', 2), x, y, z, w, h, 60, s, ch(.4)); for (const x of [X[1], X[2]]) for (const s of [-1, 1]) ovalPlate(st('plate', 'solid', 2), x + s * .0007, y, z, w * .975, h * .97, 56, s, -1);
+    tube(st('perf', 'shell', 2), g.mi.p.filter(p => p[0] > 2660).map(mm), .0256, 32, t => t * .27); tube(st('perf', 'shell', 2), g.mr.p.map(mm), .0213, 28, t => t * .15); const tip = (P, id, f0) => { const n = P.length - 1, L = P.reduce((s, p, i) => i ? s + len(sub(p, P[i - 1])) : 0, 0), s = sx(c, id); tube(st('inox', 'shell', 2), P.map(mm), t => { const e = (1 - t) * L; return e > 95 ? f0 : e > 62 ? f0 + (.0385 - f0) * smooth(95, 62, e) : .0385; }, 40, t => s(t)); const e = mm(P[n]), q = nor(sub(P[n], P[n - 2])); lathe(st('steel', 'solid', 2), add(e, q, -.003), q, [[.0365, 0], [.039, 0], [.0402, .003], [.039, .006], [.0365, .006], [.0365, 0]], 40); };
+    tip(g.mt.p, 'mt', .0212); tip(g.by.p, 'by', .0254); hang(2, 1.5, .01, .258, r); hang(2, 2.72, y, z, h / 2); hang(2, 3.05, y, z, h / 2);
+    // valvola elettronica a farfalla sul ramo diretto
+    const vb = sx(c, 'by'), vi = g.by.p.findIndex(p => p[0] >= g.valve.x), vo = mm(g.by.p[vi]), vd = nor(sub(g.by.p[vi + 1], g.by.p[vi - 1])), up = nor(cross(vd, [0, 1, 0])), U = up[2] > 0 ? up : mul(up, -1), W = nor(cross(U, vd)); lathe(st('steel', 'shell', 2), add(vo, vd, -.028), vd, [[.0272, 0], [.034, 0], [.034, .006], [.0285, .008], [.0285, .048], [.034, .05], [.034, .056], [.0272, .056]], 40, false, vb(.25)); cyl(st('steel', 'solid', 2), add(vo, U, -.034), add(vo, U, .052), .0042, 14); box(st('plastic', 'solid', 2), add(vo, U, .076), [.05, .058, .046], vd, W); box(st('red', 'solid', 2), add(vo, U, .1005), [.036, .04, .004], vd, W); cyl(st('plastic', 'solid', 2), add(add(vo, U, .078), W, -.028), add(add(vo, U, .078), W, -.062), .015, 20); tube(st('rubber', 'solid', 2), [add(add(vo, U, .078), vd, -.025), add(add(vo, U, .09), vd, -.05), add(add(vo, U, .13), vd, -.075), add(add(vo, U, .17), vd, -.09)], .004, 10, () => -1);
+    const dk = mv('brass', q => { const a = (1 - q.valve) * PI / 2, D = add(mul(W, Math.cos(a)), vd, Math.sin(a)); return M(cross(U, D), U, D, vo); }, 'solid', 2, 'farfalla'); lathe(dk, [0, 0, -.0011], [0, 0, 1], [[0, 0], [.0236, 0], [.0236, .0022], [0, .0022]], 36); core.valvePos = vo; }
+  buildCar(core, st); return { items, lift, phiOf, pistonZ: (th, c) => Zc + pistonZ(th * rad + ph[c]) + E.comp / 1000, bore: E.bore / 1000, X0, CY, deck };
+}
+
+// ===== car.js
+// ---------------------------------------------------------------- carrozzeria: fette orizzontali misurate sul disegno quotato (metri, x dal muso)
+const BODY = { z: [.20, .28, .36, .44, .52, .60, .68, .76, .82, .88, .94, 1.00, 1.06, 1.12, 1.20, 1.30, 1.40, 1.48, 1.55, 1.60, 1.628, 1.645, 1.655], xf: [.17, .09, .05, .02, 0, .03, .08, .14, .22, .33, .48, .68, .87, .97, 1.085, 1.25, 1.42, 1.56, 1.77, 2.02, 2.24, 2.45, 2.66], xr: [3.74, 3.88, 3.935, 3.965, 3.985, 3.97, 3.94, 3.91, 3.895, 3.88, 3.865, 3.85, 3.835, 3.81, 3.77, 3.71, 3.64, 3.58, 3.48, 3.32, 3.16, 2.98, 2.70], w: [.70, .775, .80, .82, .843, .849, .849, .845, .838, .832, .826, .822, .815, .795, .752, .725, .690, .655, .612, .565, .50, .36, .012] };
+const NOSE = -.818, bodyAt = (() => { const n = BODY.z.length, sl = k => { const y = BODY[k], z = BODY.z, d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (z[i + 1] - z[i])); m[0] = d[0]; m[n - 1] = d[n - 2]; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]); return m; }, S = { xf: sl('xf'), xr: sl('xr'), w: sl('w') };
+  return z => { z = clamp(z, BODY.z[0], BODY.z[n - 1]); let i = 0; while (i < n - 2 && z > BODY.z[i + 1]) i++; const h = BODY.z[i + 1] - BODY.z[i], t = (z - BODY.z[i]) / h, f = k => { const a = BODY[k][i], b = BODY[k][i + 1], u = t * t * (3 - 2 * t); return a + (b - a) * u + h * (S[k][i] * t * (1 - t) ** 2 - S[k][i + 1] * t * t * (1 - t)); }; const xf = f('xf'), xr = f('xr'); return { xf, xr, w: f('w'), af: Math.min(.62 - .25 * smooth(.95, 1.15, z), (xr - xf) * .45), ar: Math.min(.36, (xr - xf) * .4) }; }; })();
+const PF = 2.35, PR = 2.9;
+const sideY = (x, z) => { const b = bodyAt(z); if (x < b.xf + b.af) { const k = clamp((b.xf + b.af - x) / b.af); return b.w * (1 - k ** PF) ** (1 / PF); } if (x > b.xr - b.ar) { const k = clamp((x - b.xr + b.ar) / b.ar); return b.w * (1 - k ** PR) ** (1 / PR); } return b.w; };
+const frontX = (y, z) => { const b = bodyAt(z), k = clamp(Math.abs(y) / b.w); return b.xf + b.af * (1 - (1 - k ** PF) ** (1 / PF)); }, rearX = (y, z) => { const b = bodyAt(z), k = clamp(Math.abs(y) / b.w); return b.xr - b.ar * (1 - (1 - k ** PR) ** (1 / PR)); };
+function buildCar(core, st) {
+  const L = core.lines = [], g = st('glass', 'ghost'), nz = 46, nl = 104; g.car = 1;
+  st('car', 'ghost').surf(nz, nl, (u, v) => { const z = .2 + (1.655 - .2) * (1 - (1 - u) ** 1.25), b = bodyAt(z), s = v < .5 ? 1 : -1, t = v < .5 ? v * 2 : 2 - v * 2; let x, y; if (t < .32) { const a = t / .32 * PI / 2; x = b.xf + b.af * (1 - Math.cos(a) ** (2 / PF)); y = b.w * Math.sin(a) ** (2 / PF); } else if (t < .72) { x = b.xf + b.af + (b.xr - b.ar - b.xf - b.af) * (t - .32) / .4; y = b.w; } else { const a = (1 - t) / .28 * PI / 2; x = b.xr - b.ar * (1 - Math.cos(a) ** (2 / PR)); y = b.w * Math.sin(a) ** (2 / PR); } return [x + NOSE, y * s, z]; });
+  const spline = (P, closed, n = 7) => { const o = [], m = P.length, at = i => closed ? P[mod(i, m)] : P[clamp(i, 0, m - 1)]; for (let i = 0; i < (closed ? m : m - 1); i++) for (let k = 0; k < n; k++) { const t = k / n, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2); o.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } o.push(closed ? o[0] : P[m - 1]); return o; };
+  const poly = (P, closed, n = 10) => { const o = []; for (let i = 0; i < P.length - (closed ? 0 : 1); i++) { const a = P[i], b = P[(i + 1) % P.length]; for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } o.push(closed ? P[0] : P.at(-1)); return o; };
+  const line = (pts, w = 1, a = .5, n = [0, 0, 0]) => L.push({ p: pts, w, a, n }), side = (P, w, a) => { for (const s of [1, -1]) line(P.map(q => [q[0] + NOSE, s * (sideY(q[0], q[1]) + .002), q[1]]), w, a, [0, s, 0]); }, front = (P, w, a, both = true) => { for (const s of both ? [1, -1] : [1]) line(P.map(q => [frontX(q[0], q[1]) + NOSE - .002, s * q[0], q[1]]), w, a, [-1, 0, .25]); }, rear = (P, w, a, both = true) => { for (const s of both ? [1, -1] : [1]) line(P.map(q => [rearX(q[0], q[1]) + NOSE + .002, s * q[0], q[1]]), w, a, [1, 0, 0]); };
+  // vetri laterali, porte, linea di cintura
+  side(spline([[1.41, .985], [2.19, 1.035], [2.245, 1.28], [2.265, 1.50], [2.06, 1.488], [1.80, 1.415], [1.56, 1.26]], true), 1.5, .6); side(spline([[2.36, 1.045], [3.06, 1.085], [3.085, 1.30], [3.06, 1.505], [2.72, 1.53], [2.42, 1.52], [2.385, 1.28]], true), 1.5, .6); side(spline([[3.17, 1.095], [3.50, 1.10], [3.44, 1.29], [3.34, 1.45], [3.15, 1.49], [3.145, 1.30]], true), 1.5, .5); side(spline([[1.03, .945], [1.33, .972], [1.375, 1.125], [1.20, 1.04]], true), 1.2, .45);
+  side(spline([[1.235, .93], [1.215, .72], [1.215, .50], [1.27, .30]], false), 1.1, .38); side(poly([[1.27, .30], [2.93, .30]], false, 40), 1.1, .38); side(spline([[2.30, 1.52], [2.275, 1.1], [2.262, .7], [2.262, .30]], false), 1.1, .38); side(spline([[3.10, 1.50], [3.13, 1.1], [3.165, .82], [3.05, .56], [2.93, .30]], false), 1.1, .38); side(spline([[.95, .905], [1.6, .945], [2.4, 1.005], [3.2, 1.06], [3.74, 1.09]], false), 1.4, .5); side(spline([[1.32, .555], [2.1, .59], [2.93, .615]], false), 2, .4); for (const x of [2.02, 2.98]) side(spline([[x, .915 + (x - 2) * .06], [x + .16, .925 + (x - 2) * .06], [x + .16, .885 + (x - 2) * .06], [x, .875 + (x - 2) * .06]], true, 5), 1.1, .45);
+  // passaruota
+  for (const x of [.818, 3.328]) side(Array.from({ length: 41 }, (_, i) => { const a = -.12 + (PI + .24) * i / 40; return [x + .368 * Math.cos(a), .305 + .368 * Math.sin(a)]; }), 1.6, .55);
+  // muso: calandra Lancia a scudo, fari, paraurti
+  front(spline([[0, .845], [.17, .835], [.268, .80], [.262, .72], [.19, .605], [.07, .555], [0, .55]], false), 2.2, .85); front(spline([[0, .822], [.15, .815], [.235, .785], [.23, .72], [.165, .625], [.06, .58], [0, .575]], false), 1, .5); for (const y of [0, .045, .09, .135, .18]) front(poly([[y, .818 - y * .12], [y * .86, .585 + y * .33]], false, 6), 1, .45); front(spline([[.36, .66], [.50, .635], [.665, .69], [.725, .785], [.66, .85], [.50, .845], [.40, .765]], true), 1.6, .7); front(spline([[.47, .73], [.55, .70], [.62, .75], [.55, .80]], true), 1, .4); front(poly([[0, .555], [.35, .545], [.80, .57]], false, 14), 1.8, .45); front(poly([[0, .475], [.40, .475], [.81, .50]], false, 14), 1.2, .35); front(spline([[0, .45], [.40, .445], [.50, .40], [.42, .325], [0, .315]], false), 1.4, .5); for (const z of [.35, .385, .42]) front(poly([[0, z], [.44, z]], false, 10), .8, .22); front(Array.from({ length: 21 }, (_, i) => [.655 + .045 * Math.cos(i / 20 * TAU), .40 + .042 * Math.sin(i / 20 * TAU)]), 1.3, .5);
+  // cofano, parabrezza, tetto
+  for (const s of [1, -1]) { const e = [[.27, .80], [.36, .87], [.52, .96], [.66, 1.035]].map(q => [frontX(q[0], q[1]) + NOSE, s * q[0], q[1]]); line(e, 1.1, .35, [-.5, 0, .8]); } front(spline([[0, 1.045], [.35, 1.05], [.62, 1.075], [.725, 1.11]], false), 1.5, .55); front(spline([[.725, 1.11], [.66, 1.30], [.575, 1.475]], false), 1.4, .5); front(spline([[0, 1.505], [.30, 1.503], [.575, 1.475]], false), 1.4, .5); for (const s of [1, -1]) line(Array.from({ length: 18 }, (_, i) => { const x = 1.75 + i * .1, z = 1.52 + .072 * Math.sin((i + 2) / 20 * PI) - (i > 13 ? (i - 13) * .012 : 0); return [x + NOSE, s * sideY(x, z), z]; }), 1.2, .45, [0, s * .6, .8]);
+  // coda: lunotto, portellone, fanali verticali, targa, paraurti
+  rear(spline([[0, 1.50], [.42, 1.495], [.505, 1.44], [.545, 1.22], [.46, 1.165], [0, 1.16]], false), 1.5, .55); rear(spline([[.575, 1.52], [.615, 1.2], [.605, .9], [.585, .655], [0, .645]], false), 1.1, .4); rear(spline([[.625, 1.115], [.735, 1.10], [.78, .90], [.745, .70], [.655, .70], [.64, .90]], true), 1.6, .7); rear(poly([[.655, 1.0], [.77, .99]], false, 6), 1, .4); rear(poly([[.655, .86], [.775, .86]], false, 6), 1, .4); rear(spline([[0, .985], [.29, .98], [.325, .94], [.32, .80], [.28, .775], [0, .77]], false), 1.2, .45); rear(poly([[0, .60], [.42, .595], [.78, .585]], false, 16), 1.8, .5); rear(poly([[0, .53], [.42, .525], [.79, .52]], false, 16), 1.2, .35); rear(spline([[0, .335], [.42, .335], [.52, .29], [.70, .262]], false), 1.4, .45);
+  { const P = Array.from({ length: 29 }, (_, i) => { const a = i / 28 * TAU; return [.032 * Math.cos(a), 1.075 + .036 * Math.sin(a)]; }); rear(P, 1.3, .6, false); front(P.map(q => [q[0], q[1] - .205]), 1.2, .6, false); }
+  // specchi, ruote, assale, serbatoio, ruota di scorta, radiatore
+  for (const s of [1, -1]) st('glass', 'ghost').surf(12, 20, (u, v) => { const a = (u - .5) * PI, w = v * TAU; return [.60 + .055 * Math.cos(a) * Math.cos(w), s * (.90 + .075 * Math.sin(a)), 1.085 + .062 * Math.cos(a) * Math.sin(w)]; });
+  for (const x of [0, core.car.wb / 1000]) for (const s of [1, -1]) { const t = (x ? core.car.tr : core.car.tf) / 2000 * s, R = core.car.tyre / 1000, w = core.car.tw / 2000, o = [x, t, R - .004], d = [0, s, 0]; lathe(st('tyre', 'ghost'), o, d, [[.196, -w * .84], [.25, -w], [R - .018, -w * .97], [R - .003, -w * .78], [R, -w * .4], [R, w * .4], [R - .003, w * .78], [R - .018, w * .97], [.25, w], [.196, w * .84]], 56, true, -1); lathe(st('rim', 'ghost'), o, d, [[.196, -w * .84], [.182, -w * .6], [.178, w * .5], [.196, w * .84]], 48, true, -1); const [X, Y] = base(d); for (let i = 0; i < 10; i++) for (const k of [-1, 1]) { const a = i / 10 * TAU, p = r => add(add(add(o, X, r * Math.cos(a) - k * .017 * Math.sin(a)), Y, r * Math.sin(a) + k * .017 * Math.cos(a)), d, w * (.62 - .18 * (1 - r / .19))); tube(st('rim', 'ghost'), [p(.03), p(.08), p(.13), p(.186)], .0062, 7, () => -1); } lathe(st('rim', 'ghost'), o, d, [[0, w * .5], [.03, w * .48], [.052, w * .42], [.055, w * .2]], 28, true, -1); lathe(st('plate', 'ghost'), o, d, [[.05, -.02], [x ? .11 : .129, -.02], [x ? .11 : .129, .0], [.05, 0]], 40, false, -1); }
+  { const xb = core.car.wb / 1000 - .18, z = .262, h = core.car.tr / 2000 - .12, B = st('iron', 'solid'); tube(B, [[xb, -h, z], [xb, -h * .5, z], [xb, 0, z], [xb, h * .5, z], [xb, h, z]], .031, 20, () => -1, () => [1.15, .8]); for (const s of [1, -1]) tube(B, [[xb - .30, s * (h - .05), .315], [xb - .12, s * (h - .015), .285], [xb, s * h, z], [xb + .18, s * (h + .045), .300]], .025, 14, () => -1); }
+  st('glass', 'ghost').surf(18, 34, (u, v) => { const q = oval(.62, .19, v * TAU, 4), k = 1 - .16 * Math.abs(2 * u - 1) ** 5; return [1.80 + q[0] * k * .9, .33 + (u - .5) * .56, .345 + q[1] * k]; }); lathe(st('glass', 'ghost'), [2.855, .06, .335], [0, 0, 1], [[.20, 0], [.285, .012], [.295, .05], [.295, .15]], 48, true, -1); lathe(st('glass', 'ghost'), [X0gear(core), -.005, .4], [0, -1, 0], [[.13, 0], [.138, .05], [.118, .13], [.09, .2], [.086, .34], [.05, .37], [0, .372]], 40, true, -1); lathe(st('glass', 'ghost'), [.005, .03, .325], [0, -1, 0], [[.04, -.02], [.088, 0], [.096, .06], [.08, .15], [.04, .18]], 36, true, -1);
+  for (const y of [-.33, .33]) line([[-.555, y, .26], [-.555, y, .69]], 1.4, .4); for (const z of [.26, .69]) line([[-.555, -.33, z], [-.555, .33, z]], 1.4, .4); for (let i = 1; i < 14; i++) line([[-.555, -.33, .26 + i * .43 / 14], [-.555, .33, .26 + i * .43 / 14]], .7, .16);
+  for (const s of [1, -1]) line([[0, s * .11, .325], [0, s * .62, .305]], 4, .28);
+}
+const X0gear = c => c.eng.x / 1000;
+
+// ===== render.js
+// ---------------------------------------------------------------- motore grafico WebGL2
+const LIGHT = `
+const vec3 L0=vec3(-.41,-.46,.787), L1=vec3(.62,.50,.604), L2=vec3(-.75,.62,.23);
+float lob(vec3 d,vec3 l,float k){return pow(max(dot(d,l),0.),k);}
+vec3 env(vec3 d,float r){float q=pow(r,.6),k=mix(420.,4.,q),e=mix(4.2,.30,q);vec3 c=mix(vec3(.022,.025,.031),vec3(.13,.145,.175),smoothstep(-.4,1.,d.z));c+=vec3(1.,.97,.92)*e*lob(d,L0,k)+vec3(.60,.76,1.)*e*.6*lob(d,L1,k*.8)+vec3(.8,.86,1.)*e*.25*lob(d,L2,k*.6);
+ float w=mix(.045,.5,r),a=mix(1.25,.24,sqrt(r))*smoothstep(-.05,.4,d.z);c+=vec3(.95,.97,1.)*a*(exp(-pow((d.y-.40)/w,2.))+.6*exp(-pow((d.y+.52)/w,2.)));return c;}
+vec3 irr(vec3 n){return vec3(.085,.095,.115)*(n.z*.5+.7)+vec3(1.,.97,.92)*.50*max(dot(n,L0),0.)+vec3(.60,.76,1.)*.24*max(dot(n,L1),0.)+vec3(.8,.86,1.)*.09*max(dot(n,L2),0.);}
+vec3 shade(vec3 n,vec3 v,vec3 b,float m,float r){float nv=max(dot(n,v),.001);vec3 F0=mix(vec3(.04),b,m),F=F0+(max(vec3(1.-r),F0)-F0)*pow(1.-nv,5.);return b*(1.-m*(1.-.45*r))*irr(n)+env(reflect(-v,n),r)*F;}
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+const VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aA;uniform mat4 uVP,uM;out vec3 vN,vP;out vec2 vA;void main(){vec4 w=uM*vec4(aP,1.);vP=w.xyz;vN=mat3(uM)*aN;vA=aA;gl_Position=uVP*w;}`;
+const FIELD_GL = `uniform sampler2D uField,uWall,uRamp;uniform float uTh,uNS;uniform vec3 uSel;float fieldAt(float s){return dot(texture(uField,vec2(uTh,(s+.5)/uNS)).rgb,uSel);}vec3 ramp(float v){return texture(uRamp,vec2(v*.99609+.00195,.5)).rgb;}vec3 lin(vec3 c){c=pow(c,vec3(2.2));return -log(1.-min(c,vec3(.985)));}`;
+const SRC = {
+  solid: [VS, LIGHT + FIELD_GL + `in vec3 vN,vP;in vec2 vA;uniform vec3 uEye,uCol;uniform vec4 uMat;uniform float uMode,uMetal,uBelt,uHot,uDim;out vec4 o;
+ vec3 temper(float T){vec3 c=vec3(1.);c=mix(c,vec3(1.,.90,.66),smoothstep(190.,265.,T));c=mix(c,vec3(.98,.70,.36),smoothstep(265.,305.,T));c=mix(c,vec3(.72,.45,.58),smoothstep(300.,345.,T));c=mix(c,vec3(.42,.55,.95),smoothstep(340.,400.,T));c=mix(c,vec3(.66,.72,.80),smoothstep(410.,500.,T));return mix(c,vec3(.52,.46,.43),smoothstep(500.,680.,T));}
+ vec3 glow(float T){float t=clamp((T-470.)/520.,0.,1.);return vec3(1.,.20+.42*t*t,.03+.20*t*t*t)*t*t*2.6;}
+ void main(){vec3 n=normalize(vN),v=normalize(uEye-vP);if(dot(n,v)<0.)n=-n;vec3 c=uCol;float m=uMat.x,r=uMat.y,k=uMat.z;float T=vA.x>=0.?texture(uWall,vec2((vA.x+.5)/uNS,.5)).r*1020.:0.;
+  if(k==1.){c=mix(c,c*temper(T)*1.12,uMat.w);r=mix(r,.55,smoothstep(450.,750.,T)*.6);}
+  else if(k==2.){vec2 q=vec2(vA.x/.0058,vA.y*25.);q.x+=step(1.,mod(q.y,2.))*.5;vec2 f=fract(q)-.5;if(dot(f,f)<.075)discard;T=0.;}
+  else if(k==3.){float s=abs(fract(vA.y*110.)-.5);c*=.42+.75*smoothstep(.08,.34,s);T*=.9;}
+  else if(k==4.){vec2 q=vec2(vP.x*230.,vA.y*52.);float w=sin(q.x+q.y*3.14)*sin(q.x-q.y*3.14);c*=.62+.5*w;r=.42;}
+  else if(k==5.){float w=vn(vP*vec3(260.,520.,520.))*.6+vn(vP*900.)*.4;c*=.45+1.0*w;T=0.;}
+  else if(k==6.){float s=fract(vA.x/.0095+uBelt);c*=.5+1.8*smoothstep(.35,.5,abs(s-.5));T=0.;}
+  vec3 q=shade(n,v,c,m,r)*uDim;if(vA.x<-1.5)T=uHot;q+=glow(T)*(k==1.||vA.x<-1.5||k==3.?1.:0.);
+  if(uMode<.5){if(vA.x>=0.&&k!=6.&&k!=2.&&k!=5.){float g=fieldAt(vA.x);q+=lin(ramp(g))*.055*(.4+m);}o=vec4(q,1.);}
+  else{float nv=abs(dot(normalize(vN),v)),f=pow(1.-nv,2.4);float a=mix(.045+.62*f,1.,uMetal);vec3 e=q*mix(.55+1.3*f,1.,uMetal)+vec3(.30,.36,.44)*f*(1.-uMetal)*.5;o=vec4(e*a,a*mix(.55,1.,uMetal));}}`],
+  ghost: [VS, `in vec3 vN,vP;in vec2 vA;uniform vec3 uEye,uCol;uniform float uAmt,uCar;out vec4 o;void main(){if(uCar>.5&&abs(vP.y)>.52&&(length(vP.xz-vec2(0.,.305))<.368||length(vP.xz-vec2(2.51,.305))<.368))discard;vec3 n=normalize(vN),v=normalize(uEye-vP);float f=pow(1.-abs(dot(n,v)),uCar>.5?2.8:2.2);float a=(f*.85+.018)*uAmt;o=vec4(uCol*a,a*.25);}`],
+  line: [`layout(location=0) in vec4 aA;layout(location=1) in vec4 aB;layout(location=2) in vec4 aC;uniform mat4 uVP;uniform vec2 uPx;uniform vec3 uEye;out float vE,vK;void main(){int j=gl_VertexID;float s=(j&1)==0?-1.:1.;vec4 a=uVP*vec4(aA.xyz,1.),b=uVP*vec4(aB.xyz,1.),c=j<2?a:b;if(a.w<.02||b.w<.02){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 d=(b.xy/b.w-a.xy/a.w)/uPx;float l=length(d);d=l>.01?d/l:vec2(1.,0.);float w=aA.w*.5+.8;gl_Position=c+vec4(vec2(-d.y,d.x)*s*w*uPx*c.w,0.,0.);vE=s*w;float q=dot(aC.xyz,aC.xyz)<.01?.6:dot(normalize(aC.xyz),normalize(uEye-aA.xyz));vK=aB.w*mix(.05,1.,smoothstep(-.12,.22,q));}`, `in float vE,vK;uniform vec4 uC;out vec4 o;void main(){float a=vK*uC.a*smoothstep(0.,1.1,1.6-abs(vE)*1.0+.2);o=vec4(uC.rgb*a,a*.2);}`],
+  fill: [`layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aA;uniform mat4 uVP;out vec3 vN,vP;out vec2 vA;void main(){vP=aP;vN=aN;vA=aA;gl_Position=uVP*vec4(aP,1.);}`, FIELD_GL + `in vec3 vN,vP;in vec2 vA;uniform vec3 uEye;uniform sampler2D uNoise,uRad;uniform vec4 uFlow;uniform float uGain;out vec4 o;
+ void main(){vec4 q=texture(uRad,vec2((vA.x+.5)/uNS,.5));float R=q.r*.1,kind=q.g*255.,x=q.b*2.5;float d=abs(dot(normalize(vN),normalize(uEye-vP)));vec4 f=texture(uField,vec2(uTh,(vA.x+.5)/uNS));float v=dot(f.rgb,uSel),u=f.a*2.-1.;
+  float s=vA.x*.017*9.,a=fract(uFlow.x),b=fract(uFlow.x+.5),wa=1.-abs(2.*a-1.);float n1=texture(uNoise,vec2(s-u*a*uFlow.y,vA.y*1.0+uFlow.z)).r,n2=texture(uNoise,vec2(s-u*b*uFlow.y+.37,vA.y*1.0+uFlow.z+.41)).r,n=mix(n2,n1,wa);
+  float w=uGain*d*pow(R/.022,.55)*(.35+1.25*n);if(kind>3.5)w*=.30*exp(-x*2.6)*(.3+1.4*n);else if(kind>2.5)w*=.62;else if(kind>1.5)w*=.75;if(kind<.5)w*=.8;o=vec4(w,w*v,0.,0.);}`],
+  streak: [`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;uniform highp sampler2D uPath;uniform mat4 uVP;uniform vec2 uPx;uniform float uFoc,uSize,uGain;` + FIELD_GL + `out float vE,vW,vV;
+ vec3 at(float s){s=clamp(s,a1.y,a1.y+a1.z-1.001);float f=floor(s),t=s-f;int i=int(f);vec4 p=mix(texelFetch(uPath,ivec2(i,0),0),texelFetch(uPath,ivec2(i+1,0),0),t);vec3 n=mix(texelFetch(uPath,ivec2(i,1),0).xyz,texelFetch(uPath,ivec2(i+1,1),0).xyz,t),b=mix(texelFetch(uPath,ivec2(i,2),0).xyz,texelFetch(uPath,ivec2(i+1,2),0).xyz,t);return p.xyz+(n*cos(a0.z)+b*sin(a0.z))*p.w*a0.y;}
+ void main(){int j=gl_VertexID>>1;float sd=(gl_VertexID&1)==0?-1.:1.,k=float(j)/4.;float s=a0.x-a1.x*k;vec3 p=at(s);vec4 c=uVP*vec4(p,1.),d=uVP*vec4(at(a0.x-a1.x*(k+(j==4?-.25:.25))),1.);vec2 q=(c.xy/c.w-d.xy/d.w)/uPx*(j==4?-1.:1.);float l=length(q);vec2 t=l>.02?q/l:vec2(1.,0.);float r0=uSize*uFoc/c.w,r=max(1.05,r0);gl_Position=vec4(c.xy+(vec2(-t.y,t.x)*sd*r+t*(j==0?r:j==4?-r:0.))*uPx*c.w,c.z,c.w);vE=sd;vV=fieldAt(a0.x);vW=uGain*a1.w*(1.-k*k)*min(1.,r0/r+.25);}`, `in float vE,vW,vV;out vec4 o;void main(){float w=vW*exp(-2.6*vE*vE);o=vec4(w,w*vV,0.,0.);}`],
+  cyl: [`uniform mat4 uVP;uniform vec4 uBox;out vec3 vP;void main(){int i=gl_VertexID;const vec3 q[14]=vec3[14](vec3(-1,1,1),vec3(1,1,1),vec3(-1,-1,1),vec3(1,-1,1),vec3(1,-1,-1),vec3(1,1,1),vec3(1,1,-1),vec3(-1,1,1),vec3(-1,1,-1),vec3(-1,-1,1),vec3(-1,-1,-1),vec3(1,-1,-1),vec3(-1,1,-1),vec3(1,1,-1));vec3 p=q[i];vP=vec3(uBox.x+p.x*.037,uBox.y+p.y*.037,p.z>0.?uBox.w:uBox.z);gl_Position=uVP*vec4(vP,1.);}`, `in vec3 vP;uniform vec3 uEye;uniform vec4 uBox,uGas;uniform vec2 uVal;uniform float uGain;out vec4 o;
+ void main(){vec3 d=normalize(vP-uEye),e=uEye-vec3(uBox.xy,0.);float A=dot(d.xy,d.xy),B=dot(e.xy,d.xy),C=dot(e.xy,e.xy)-.0358*.0358,D=B*B-A*C;if(D<0.)discard;D=sqrt(D);float t0=(-B-D)/A,t1=(-B+D)/A,z0=(uBox.z-uEye.z)/d.z,z1=(uBox.w-uEye.z)/d.z;t0=max(t0,min(z0,z1));t1=min(t1,max(z0,z1));if(t1<=t0)discard;float L=t1-t0,fl=0.;
+  if(uGas.x>0.001&&uGas.x<.999){vec3 f=vec3(uBox.xy,uBox.w-.003)-uEye;float R=uGas.y,b=dot(f,d),h=dot(f,f)-b*b;if(h<R*R){float s=sqrt(R*R-h);fl=max(0.,min(t1,b+s)-max(t0,b-s));}}else fl=uGas.x>=.999?L:0.;
+  float w=uGain*(L-fl)*uGas.z+uGain*fl*uGas.w;o=vec4(w,uGain*((L-fl)*uGas.z*uVal.x+fl*uGas.w*uVal.y),0.,0.);}`],
+  comp: [`out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`, FIELD_GL + `in vec2 uv;uniform sampler2D uGasT;uniform vec2 uK;out vec4 o;void main(){vec2 g=texture(uGasT,uv).rg;float a=1.-exp(-uK.x*g.r),v=g.r>1e-5?clamp(g.g/g.r,0.,1.):0.;vec3 c=lin(ramp(v));o=vec4(c*a*(1.+uK.y*v*v),a*.90);}`],
+  bright: [null, `in vec2 uv;uniform sampler2D uT;uniform vec2 uD;out vec4 o;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 q=vec2(i&1,i>>1)-.5;c+=texture(uT,uv+q*uD).rgb;}c*=.25;float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(.55,1.6,l),1.);}`],
+  blur: [null, `in vec2 uv;uniform sampler2D uT;uniform vec2 uD;out vec4 o;void main(){vec3 c=texture(uT,uv).rgb*.227;c+=(texture(uT,uv+uD*1.3846).rgb+texture(uT,uv-uD*1.3846).rgb)*.3162+(texture(uT,uv+uD*3.2308).rgb+texture(uT,uv-uD*3.2308).rgb)*.0703;o=vec4(c,1.);}`],
+  mixf: [null, `uniform sampler2D uA,uB,uC,uD;uniform vec4 uW;uniform vec3 uLo[4],uHi[4];out vec4 o;void main(){ivec2 q=ivec2(gl_FragCoord.xy);vec3 s=uW.x*mix(uLo[0],uHi[0],texelFetch(uA,q,0).rgb)+uW.y*mix(uLo[1],uHi[1],texelFetch(uB,q,0).rgb)+uW.z*mix(uLo[2],uHi[2],texelFetch(uC,q,0).rgb)+uW.w*mix(uLo[3],uHi[3],texelFetch(uD,q,0).rgb);
+ float c=s.y-273.,d=s.x*1e-5-1.013;o=vec4(c<=1000.?.82*clamp(c/1000.,0.,1.):.82+.18*clamp((c-1000.)/1500.,0.,1.),pow(clamp(abs(s.z)/350.,0.,1.),.6),.5+.5*sign(d)*pow(clamp(abs(d)/.8,0.,1.),.55),s.z/800.+.5);}`],
+  back: [null, `in vec2 uv;uniform mat4 uInv;uniform vec3 uEye;uniform vec2 uSpan;out vec4 o;void main(){vec4 a=uInv*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(a.xyz/a.w-uEye);vec3 c=mix(vec3(.0105,.0125,.0165),vec3(.020,.025,.034),smoothstep(-.25,.55,d.z));if(d.z<-.001){float t=-uEye.z/d.z;vec3 p=uEye+d*t;vec2 q=p.xy-vec2(1.18,0.);float r=length(q*vec2(.62,1.));float f=exp(-r*r*.33);c=mix(vec3(.0085,.0100,.0130),vec3(.034,.038,.046),f);vec2 g=abs(fract(p.xy*2.+.5)-.5)/fwidth(p.xy*2.);float l=1.-min(min(g.x,g.y),1.);c+=vec3(.022,.027,.036)*l*exp(-r*r*.45)*smoothstep(9.,2.,t);vec2 s=abs(q)-vec2(1.55,.46);float b=length(max(s,0.));c*=1.-.62*exp(-b*b*5.5);}o=vec4(c,1.);}`],
+  final: [null, `in vec2 uv;uniform sampler2D uT,uG1,uG2;uniform float uBloom,uDivide;uniform vec2 uRes;out vec4 o;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec3 c=texture(uT,uv).rgb+(texture(uG1,uv).rgb*.55+texture(uG2,uv).rgb*.7)*uBloom;vec2 q=uv-.5;c*=1.-.45*dot(q,q);c=1.-exp(-c);c=pow(c,vec3(1./2.2));c+=(h(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}`],
+};
+class Renderer {
+  constructor(canvas) {
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('nowebgl'); this.cv = canvas; if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('nofloat'); gl.getExtension('OES_texture_float_linear');
+    const H = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'; this.P = {}; for (const k in SRC) { const p = gl.createProgram(), src = [SRC[k][0] || SRC.comp[0], SRC[k][1]]; src.forEach((s, i) => { const h = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(h, H + s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error('shader ' + k + ': ' + gl.getShaderInfoLog(h)); gl.attachShader(p, h); }); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link ' + k + ': ' + gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } this.P[k] = { p, u }; }
+    this.none = gl.createVertexArray(); this.I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); const N = 256, d = new Uint8Array(N * N); { let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, oct = [[4, .5], [8, .3], [16, .17], [32, .10]], f = new Float32Array(N * N); for (const [q, a] of oct) { const nx = q, ny = q * 2, g = Array.from({ length: nx * ny }, rn); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * nx, v = y / N * ny, i = Math.floor(u), j = Math.floor(v), s = smooth(0, 1, u - i), t = smooth(0, 1, v - j), G = (a, b) => g[(b % ny) * nx + a % nx]; f[y * N + x] += a * ((G(i, j) * (1 - s) + G(i + 1, j) * s) * (1 - t) + (G(i, j + 1) * (1 - s) + G(i + 1, j + 1) * s) * t); } } let lo = 9, hi = -9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < d.length; i++) d[i] = 255 * clamp((f[i] - lo) / (hi - lo)); }
+    this.noise = this.tex(N, N, gl.R8, gl.RED, gl.UNSIGNED_BYTE, d, gl.LINEAR, gl.REPEAT);
+  }
+  tex(w, h, i, f, t, d, flt, wrap) { const gl = this.gl, x = gl.createTexture(); flt = flt || gl.LINEAR; wrap = wrap || gl.CLAMP_TO_EDGE; gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return x; }
+  mesh(g) { const gl = this.gl, v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.v), gl.STATIC_DRAW); [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(g.i), gl.STATIC_DRAW); gl.bindVertexArray(null); return { v, n: g.i.length }; }
+  lines(L) { const gl = this.gl, d = []; for (const l of L) for (let i = 1; i < l.p.length; i++) d.push(...l.p[i - 1], l.w, ...l.p[i], l.a, ...(l.n || [0, 0, 0]), 0); const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); for (const l of [0, 1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, l * 16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); return { v, n: d.length / 12 }; }
+  target(w, h, ms) { const T = this.T; if (T && T.w === w && T.h === h && T.ms === ms) return T; const gl = this.gl; if (T) { T.f.forEach(f => gl.deleteFramebuffer(f)); T.t.forEach(t => gl.deleteTexture(t)); T.r.forEach(r => gl.deleteRenderbuffer(r)); }
+    const o = this.T = { w, h, ms, f: [], t: [], r: [] }, S = Math.min(ms, gl.getParameter(gl.MAX_SAMPLES)), fb = () => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); o.f.push(f); return f; }, rb = (fmt, s, at) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); s > 1 ? gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, fmt, w, h) : gl.renderbufferStorage(gl.RENDERBUFFER, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); o.r.push(r); return r; }, tx = (w, h, i, f, t) => { const x = this.tex(w, h, i, f, t, null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); o.t.push(x); return x; }, chk = n => { if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('buffer ' + n); };
+    o.main = fb(); if (S > 1) { rb(gl.RGBA16F, S, gl.COLOR_ATTACHMENT0); rb(gl.DEPTH_COMPONENT24, S, gl.DEPTH_ATTACHMENT); chk('msaa'); o.res = fb(); o.color = tx(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT); chk('res'); } else { o.color = tx(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT); rb(gl.DEPTH_COMPONENT24, 1, gl.DEPTH_ATTACHMENT); o.res = null; chk('main'); }
+    o.gas = fb(); o.gasT = tx(w, h, gl.RG16F, gl.RG, gl.HALF_FLOAT); rb(gl.DEPTH_COMPONENT24, 1, gl.DEPTH_ATTACHMENT); chk('gas'); o.b = [4, 4, 12, 12].map(k => { const W = Math.max(4, Math.round(w / k)), H = Math.max(4, Math.round(h / k)), f = fb(), t = tx(W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT); chk('bloom'); return { f, t, w: W, h: H }; }); while (gl.getError()); return o; }
+  use(k) { this.gl.useProgram(this.P[k].p); return this.P[k].u; }
+  bind(u, n, t) { const gl = this.gl; if (!u) return; gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u, n); }
+  // Disegna una configurazione nel riquadro (x, 0, w, h) del canvas
+  draw(S, V, C, x, w, h) {
+    const gl = this.gl, T = this.target(w, h, V.ms), P = S.look, F = S.flow, items = S.items, full = k => { const u = this.use(k); gl.bindVertexArray(this.none); return u; }, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const field = u => { this.bind(u.uField, 0, F.fieldTex); this.bind(u.uWall, 1, F.wallTex); this.bind(u.uRamp, 2, S.ramp); gl.uniform1f(u.uTh, S.th / 720 + .5 / 144); gl.uniform1f(u.uNS, F.N); gl.uniform3fv(u.uSel, S.sel); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.main); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); { const u = full('back'); gl.uniformMatrix4fv(u.uInv, false, C.inv); gl.uniform3fv(u.uEye, C.eye); tri(); }
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); let u = this.use('solid'); const setup = () => { gl.uniformMatrix4fv(u.uVP, false, C.vp); gl.uniform3fv(u.uEye, C.eye); field(u); gl.uniform1f(u.uBelt, mod(S.th / 360 * TAU * .0302 / .0095, 1000)); gl.uniform1f(u.uHot, 350 + 420 * S.load); gl.uniform1f(u.uMetal, P.metal); };
+    const item = it => { const m = MAT[it.mat]; gl.uniform3fv(u.uCol, m.c); if (u.uMat) gl.uniform4f(u.uMat, m.m, m.r, m.k || 0, it.mat === 'inox' ? 1 : it.mat === 'alsteel' ? .55 : .25); gl.uniformMatrix4fv(u.uM, false, it.m ? it.m(S) : this.I); gl.bindVertexArray(it.b.v); gl.drawElements(gl.TRIANGLES, it.b.n, gl.UNSIGNED_INT, 0); }, vis = it => it.b.n && (!it.cfg || it.cfg === S.cfgN);
+    setup(); gl.uniform1f(u.uMode, 0); gl.uniform1f(u.uDim, 1); for (const it of items) if (it.kind === 'solid' && vis(it)) item(it); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CW); gl.uniform1f(u.uDim, .8); for (const it of items) if (it.kind === 'shell' && vis(it)) item(it); gl.frontFace(gl.CCW);
+    // gas: somma di peso e peso x valore, con la profondita' dei pezzi pieni
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.main); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.gas); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, T.gas); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    if (P.metal < .97 && P.gas) { u = this.use('fill'); gl.uniformMatrix4fv(u.uVP, false, C.vp); gl.uniform3fv(u.uEye, C.eye); field(u); this.bind(u.uNoise, 3, this.noise); this.bind(u.uRad, 4, F.radTex); gl.uniform4f(u.uFlow, S.clock * .9, 5.5, 0, 0); gl.uniform1f(u.uGain, P.fill); gl.cullFace(gl.BACK); gl.bindVertexArray(F.gasMesh.v); gl.drawElements(gl.TRIANGLES, F.gasMesh.n, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
+      if (F.count) { u = this.use('streak'); gl.uniformMatrix4fv(u.uVP, false, C.vp); field(u); this.bind(u.uPath, 5, F.pathTex); gl.uniform2f(u.uPx, 2 / w, 2 / h); gl.uniform1f(u.uFoc, C.foc); gl.uniform1f(u.uSize, P.size); gl.uniform1f(u.uGain, P.streak); gl.bindVertexArray(F.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, F.count); } }
+    if (P.gas) { u = this.use('cyl'); gl.bindVertexArray(this.none); gl.uniformMatrix4fv(u.uVP, false, C.vp); gl.uniform3fv(u.uEye, C.eye); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); for (const c of F.cyls(S)) { gl.uniform4fv(u.uBox, c.box); gl.uniform4fv(u.uGas, c.gas); gl.uniform2fv(u.uVal, c.val); gl.uniform1f(u.uGain, P.cyl); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 14); } gl.disable(gl.CULL_FACE); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.main); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); { const u = full('comp'); field(u); this.bind(u.uGasT, 6, T.gasT); gl.uniform2f(u.uK, 1, S.field === 'T' ? .9 : .5); tri(); } gl.enable(gl.DEPTH_TEST);
+    // pareti vicine: vetro o metallo; poi sagoma dell'auto e linee
+    u = this.use('solid'); setup(); gl.uniform1f(u.uMode, 1); gl.uniform1f(u.uDim, 1); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(P.metal > .6); for (const it of items) if (it.kind === 'shell' && vis(it) && it.mat !== 'wool' && it.mat !== 'perf') item(it); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    if (P.car > .01) { u = this.use('ghost'); gl.uniformMatrix4fv(u.uVP, false, C.vp); gl.uniform3fv(u.uEye, C.eye); for (const it of items) if (it.kind === 'ghost' && vis(it)) { const b = it.mat === 'car' || it.mat === 'tyre' || it.mat === 'rim'; gl.uniform1f(u.uCar, it.mat === 'car' ? 1 : 0); gl.uniform1f(u.uAmt, b ? P.car * (it.mat === 'tyre' ? 1.5 : it.mat === 'rim' ? .5 : .30) : .20 * Math.max(P.car, .5)); item(it); } u = this.use('line'); gl.uniformMatrix4fv(u.uVP, false, C.vp); gl.uniform2f(u.uPx, 2 / w, 2 / h); gl.uniform3fv(u.uEye, C.eye); gl.uniform4f(u.uC, .50, .68, .92, P.car * .62); gl.bindVertexArray(S.carLines.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.carLines.n); }
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); if (T.res) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.main); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.res); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
+    const pass = (k, src, dst, dx, dy) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); const u = full(k); this.bind(u.uT, 0, src); gl.uniform2f(u.uD, dx, dy); tri(); }, [a, b, c, d] = T.b; pass('bright', T.color, a, 2 / w, 2 / h); pass('blur', a.t, b, 1 / a.w, 0); pass('blur', b.t, a, 0, 1 / a.h); pass('blur', a.t, c, 1.5 / a.w, 1.5 / a.h); pass('blur', c.t, d, 1 / c.w, 0); pass('blur', d.t, c, 0, 1 / c.h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(x, 0, w, h); { const u = full('final'); this.bind(u.uT, 0, T.color); this.bind(u.uG1, 1, a.t); this.bind(u.uG2, 2, c.t); gl.uniform1f(u.uBloom, P.bloom); tri(); }
+  }
+}
+// ---------------------------------------------------------------- camera
+function camera(c, w, h) { const y = c.yaw * PI / 180, e = c.el * PI / 180, asp = w / h, wide = Math.max(1, 1.45 / asp), D = c.dist * wide, o = [-Math.cos(y) * Math.cos(e), -Math.sin(y) * Math.cos(e), Math.sin(e)], eye = add(c.t, o, D), f = mul(o, -1), r = nor(cross(f, [0, 0, 1])), u = cross(r, f), F = 1 / Math.tan(c.fov * PI / 360), n = Math.max(.02, D * .04), fa = D + 9;
+  const R = [[...r, -dot(r, eye)], [...u, -dot(u, eye)], [...f, -dot(f, eye)]], row = [R[0].map((x, i) => x * F / asp + (c.ox || 0) * R[2][i]), R[1].map((x, i) => x * F + (c.oy || 0) * R[2][i]), R[2].map((x, i) => x * (fa + n) / (fa - n) + (i === 3 ? -2 * fa * n / (fa - n) : 0)), R[2]], vp = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) vp[4 * j + i] = row[i][j]; return { vp, inv: invert(vp), eye, r, u, f, foc: F * h / 2, D }; }
+function invert(m) { const a = Array.from(m), o = new Float32Array(16), b = []; for (let i = 0; i < 4; i++) { b.push([a[i], a[i + 4], a[i + 8], a[i + 12], ...[0, 1, 2, 3].map(j => +(i === j))]); } for (let i = 0; i < 4; i++) { let p = i; for (let j = i; j < 4; j++) if (Math.abs(b[j][i]) > Math.abs(b[p][i])) p = j; [b[i], b[p]] = [b[p], b[i]]; const d = b[i][i] || 1e-12; b[i] = b[i].map(x => x / d); for (let j = 0; j < 4; j++) if (j !== i) { const f = b[j][i]; b[j] = b[j].map((x, k) => x - f * b[i][k]); } } for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) o[4 * j + i] = b[i][4 + j]; return o; }
+const project = (C, p, w, h) => { const m = C.vp, q = i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i], W = q(3); return [(q(0) / W * .5 + .5) * w, (.5 - q(1) / W * .5) * h, W]; };
+
+// ===== flow.js
+// ---------------------------------------------------------------- dati calcolati: lettura, interpolazione, particelle
+const NT = 144, RGAS = 287, KIND = { brick: 0, pipe: 1, port: 1, cone: 1, intake: 2, chamber: 3, plume: 4 };
+async function unpack(name, onp) { // dal tag nella pagina oppure dal file accanto
+  const tag = document.getElementById('d-' + name); let b64; if (tag) { b64 = tag.textContent.trim(); tag.remove(); } else { const r = await fetch(`data/${name}.txt`); if (!r.ok) throw new Error('dati ' + name); b64 = (await r.text()).trim(); }
+  const s = atob(b64), z = new Uint8Array(s.length); for (let i = 0; i < z.length; i++) z[i] = s.charCodeAt(i); const buf = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), T = { u1: Uint8Array, i1: Int8Array, i2: Int16Array, u2: Uint16Array, f4: Float32Array }, a = {};
+  for (const k in h.arrays) { const [o, l, t] = h.arrays[k]; a[k] = new T[t](buf, 4 + n + o, l); } delete h.arrays; if (onp) onp(); return { h, a }; }
+// Scale di colore: valore fisico <-> 0..1. Non lineari, con le tacche scritte in legenda.
+const SCALE = {
+  T: { name: 'Temperatura', unit: '°C', f: c => c <= 1000 ? .82 * clamp(c / 1000) : .82 + .18 * clamp((c - 1000) / 1500), ticks: [0, 200, 400, 600, 800, 2500], stops: [[0, '#2f8fe0'], [.05, '#3a78d6'], [.13, '#4a45b4'], [.24, '#7c2a9c'], [.36, '#b81d5e'], [.48, '#de3420'], [.60, '#f56a12'], [.71, '#fda31e'], [.82, '#ffdc72'], [1, '#fffdf0']] },
+  v: { name: 'Velocità', unit: 'm/s', f: u => clamp(Math.abs(u) / 350) ** .6, ticks: [0, 10, 50, 100, 200, 350], stops: [[0, '#4038a0'], [.2, '#3a6fd8'], [.4, '#22a0a8'], [.6, '#48c878'], [.8, '#cde23f'], [1, '#fffbd0']] },
+  p: { name: 'Pressione', unit: 'bar', f: p => { const d = p - 1.013; return .5 + .5 * Math.sign(d) * clamp(Math.abs(d) / .8) ** .55; }, ticks: [.5, .8, 1, 1.1, 1.3, 1.8], stops: [[0, '#9be4ff'], [.18, '#3aa6f5'], [.36, '#3064d0'], [.5, '#5b6274'], [.62, '#b8462f'], [.78, '#ef7b22'], [1, '#fff0b0']] } };
+const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), rampRGB = (k, t) => { const s = SCALE[k].stops; let i = 0; while (i < s.length - 2 && t > s[i + 1][0]) i++; const f = clamp((t - s[i][0]) / (s[i + 1][0] - s[i][0])), a = hex(s[i][1]), b = hex(s[i + 1][1]); return a.map((x, j) => x + (b[j] - x) * f); };
+class Flow {
+  constructor(R, core, cfg, d, quality) {
+    const gl = R.gl; this.R = R; this.cfg = cfg; this.ops = d.h.ops; this.frpm = core.h.frpm; const N = this.N = d.h.N, segs = this.segs = d.h.segs, pos = core.a['pos_' + cfg], rad = this.rad = core.a['rad_' + cfg]; this.pos = pos; this.raw = {};
+    for (const k in d.a) if (/[pTu]$/.test(k)) { const a = d.a[k]; for (let i = 0; i < N; i++) { let v = 0; for (let j = i * NT, e = j + NT; j < e; j++) a[j] = v = (v + a[j]) & 255; } } this.a = d.a;
+    const px = new Float32Array(N * 12), rt = new Uint8Array(N * 4), g = new Geo(); this.S = segs.map((s, i) => ({ ...s, i, k: KIND[s.kind], ds: s.L / (s.n - 1) })); const idx = Object.fromEntries(this.S.map(s => [s.id, s])); for (const s of this.S) { s.nx = s.next.map(n => idx[n]); s.pv = []; } for (const s of this.S) for (const n of s.nx) n.pv.push(s);
+    for (const s of this.S) { const P = []; for (let i = 0; i < s.n; i++) { const o = (s.o + i) * 3; P.push([pos[o], pos[o + 1], pos[o + 2]]); } const f = frames(P); s.P = P; for (let i = 0; i < s.n; i++) { const j = s.o + i; px.set([...P[i], rad[j]], j * 4); px.set([...f.N[i], 0], (N + j) * 4); px.set([...f.B[i], 0], (2 * N + j) * 4); rt.set([rad[j] * 2550, s.k, clamp(i * s.ds / .62) * 255, 0], j * 4); const a = Math.max(0, i - 1), b = Math.min(s.n - 1, i + 1), dT = sub(f.T[b], f.T[a]), L = (b - a) * s.ds; (s.cv ||= []).push(dot(dT, f.N[i]) / L * rad[j], dot(dT, f.B[i]) / L * rad[j]); }
+      tube(g, P, t => { const q = t * (s.n - 1), i = Math.min(s.n - 2, Math.floor(q)); return (rad[s.o + i] + (rad[s.o + i + 1] - rad[s.o + i]) * (q - i)) * .965; }, 20, t => s.o + t * (s.n - 1)); }
+    this.pathTex = R.tex(N, 3, gl.RGBA32F, gl.RGBA, gl.FLOAT, px, gl.NEAREST); this.radTex = R.tex(N, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, rt); this.gasMesh = R.mesh(fixWinding(g)); this.fieldTex = R.tex(NT, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(NT * N * 4)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); this.wallTex = R.tex(N, 1, gl.R8, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(N));
+    this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fieldTex, 0); this.rt = {}; const im = new Uint8Array(NT * N * 4); for (const k in this.ops) { const p = d.a[k + 'p'], T = d.a[k + 'T'], u = d.a[k + 'u']; for (let i = 0, j = 0; i < N * NT; i++, j += 4) { im[j] = p[i]; im[j + 1] = T[i]; im[j + 2] = u[i]; } this.rt[k] = R.tex(NT, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im, gl.NEAREST); }
+    this.u = new Float32Array(N * NT); this.cy = new Float32Array(4 * NT * 3); this.wall = new Uint8Array(N); this.un = new Float32Array(N); this.alloc(quality);
+  }
+  alloc(q) { const gl = this.R.gl, M = this.M = Math.round([11000, 7000, 4200][q]); this.sg = new Uint8Array(M); this.x = new Float32Array(M); this.rr = new Float32Array(M); this.ph = new Float32Array(M); this.sd = new Float32Array(M).map(() => Math.random()); this.on = new Uint8Array(M); this.free = []; this.inst = new Float32Array(M * 8); if (this.vao) { gl.deleteVertexArray(this.vao); gl.deleteBuffer(this.ib); } this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.ib); gl.bufferData(gl.ARRAY_BUFFER, this.inst.byteLength, gl.DYNAMIC_DRAW); for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); this.count = 0; this.seeded = false; }
+  // Campo al regime e carico richiesti: miscela dei punti calcolati vicini
+  setOp(rpm, load) {
+    const f = this.frpm; let i = 0; while (i < f.length - 2 && rpm > f[i + 1]) i++; const t = clamp((rpm - f[i]) / (f[i + 1] - f[i])), W = [['wot', f[i], (1 - t) * load], ['wot', f[i + 1], t * load], ['off', f[i], (1 - t) * (1 - load)], ['off', f[i + 1], t * (1 - load)]].filter(w => w[2] > .004), sum = W.reduce((s, w) => s + w[2], 0), n = this.N * NT;
+    this.W = W.map(([l, r, w]) => ({ k: l + r, w: w / sum, r: this.ops[l + r] })); const o = this.u; o.fill(0); for (const { k, w, r } of this.W) { const a = this.a[k + 'u'], [lo, hi] = r.u, q = (hi - lo) / 255 * w, b = lo * w; for (let j = 0; j < n; j++) o[j] += a[j] * q + b; }
+    this.cy.fill(0); const wl = new Float32Array(this.N); for (const [l, r, w] of W) { const c = this.a[l + r + 'c'], x = this.a[l + r + 'x'], q = this.a[l + r + 'w'], k = w / sum; for (let j = 0; j < 4 * NT; j++) { const z = Math.floor(j / NT), m = j % NT; this.cy[j * 3] += c[2 * z * NT + m] * 200 * k; this.cy[j * 3 + 1] += c[(2 * z + 1) * NT + m] / 16 * k; this.cy[j * 3 + 2] += x[j] / 255 * k; } for (let j = 0; j < this.N; j++) wl[j] += q[j] * k; }
+    for (let j = 0; j < this.N; j++) this.wall[j] = wl[j]; const R = this.R, gl = R.gl, V = this.W, at = i => V[Math.min(i, V.length - 1)]; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.wallTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.N, 1, gl.RED, gl.UNSIGNED_BYTE, this.wall);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, NT, this.N); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); const u = R.use('mixf'); gl.bindVertexArray(R.none); ['uA', 'uB', 'uC', 'uD'].forEach((q, i) => R.bind(u[q], i, this.rt[at(i).k])); gl.uniform4f(u.uW, ...[0, 1, 2, 3].map(i => V[i] ? V[i].w : 0)); for (const [q, e] of [['uLo[0]', 0], ['uHi[0]', 1]]) gl.uniform3fv(u[q], [0, 1, 2, 3].flatMap(i => [at(i).r.p[e], at(i).r.T[e], at(i).r.u[e]])); gl.drawArrays(gl.TRIANGLES, 0, 3); this.rpm = rpm; this.share();
+  }
+  // valore fisico in una stazione, a un angolo di manovella
+  v(h, j, th) { const k = mod(th, 720) / 5, i = Math.floor(k) % NT, g = k - Math.floor(k), o = j * NT, e = (i + 1) % NT; let s = 0; for (const q of this.W) { const a = this.a[q.k + h], [lo, hi] = q.r[h]; s += q.w * (lo + (hi - lo) / 255 * (a[o + i] * (1 - g) + a[o + e] * g)); } return s; }
+  // temperatura media pesata sulla portata, in K
+  meanT(j) { let s = 0, w = 0; for (let k = 0; k < NT; k += 4) { const T = this.v('T', j, k * 5), m = this.v('p', j, k * 5) / T * Math.abs(this.u[j * NT + k]) + 1e-6; s += T * m; w += m; } return s / w; }
+  share() { for (const s of this.S) if (s.split) { const w = s.nx.map(n => { let m = 0; for (let k = 0; k < NT; k += 3) m += this.v("p", n.o, k * 5) / this.v("T", n.o, k * 5) * this.u[n.o * NT + k]; return Math.max(0, m) * this.rad[n.o] ** 2; }), t = w[0] + w[1] || 1; s.sh = w[0] / t; } }
+  cylAt(c, th, h) { const k = mod(th, 720) / 5, i = Math.floor(k) % NT, g = k - Math.floor(k), o = c * NT; return this.cy[(o + i) * 3 + h] * (1 - g) + this.cy[(o + (i + 1) % NT) * 3 + h] * g; }
+  // Riempie i condotti con particelle proporzionali alla massa di gas presente
+  seed(th) { const w = [], { S, M } = this; let sum = 0; for (const s of S) for (let i = 0; i < s.n - 1; i++) { const j = s.o + i, q = this.v("p", j, th) / this.v("T", j, th) * this.rad[j] ** 2 * s.ds * (s.k === 4 ? .12 : s.k === 2 ? .55 : s.k === 3 && j < S.find(q => q.id === 'i1').o ? .2 : 1); w.push([s.i, i, sum += q]); } let a = 0; for (let m = 0; m < M; m++) { const y = (m + Math.random()) / M * sum; while (w[a][2] < y && a < w.length - 1) a++; const s = S[w[a][0]]; this.sg[m] = s.i; this.x[m] = (w[a][1] + Math.random()) * s.ds; this.rr[m] = Math.sqrt(Math.random()) * .95; this.ph[m] = Math.random() * TAU; this.on[m] = 1; } this.free.length = 0; this.unit = sum / M; this.ac = new Float32Array(S.length); this.seeded = true; }
+  spawn(s, end) { const m = this.free.pop(); if (m === undefined) return false; this.sg[m] = s.i; this.x[m] = end ? s.L * .9999 : 1e-4; this.rr[m] = Math.sqrt(Math.random()) * .93; this.ph[m] = Math.random() * TAU; this.on[m] = 1; return true; }
+  // Avanza di dt secondi simulati e prepara le scie; dt <= 0 ridisegna soltanto
+  step(dt, S) {
+    if (!this.seeded) this.seed(S.th); const { un, u, S: G, x, sg, rr, ph, on, inst, M, sd } = this, k = mod(S.th, 720) / 5, i0 = Math.floor(k) % NT, i1 = (i0 + 1) % NT, g = k - Math.floor(k); for (let j = 0, o = 0; j < this.N; j++, o += NT) un[j] = u[o + i0] * (1 - g) + u[o + i1] * g;
+    if (dt > 0) for (const s of G) { const src = !s.pv.length; if (!src) continue; const j = s.o, q = this.v("p", j, S.th) / this.v("T", j, S.th) * this.rad[j] ** 2 * Math.max(0, un[j]) * dt / this.unit * (s.k === 2 ? .55 : 1); this.ac[s.i] = Math.min(60, this.ac[s.i] + q); while (this.ac[s.i] >= 1) { this.ac[s.i]--; if (!this.spawn(s)) { this.ac[s.i] = 0; break; } } }
+    const tau = 3.1e-4 * Math.sqrt(3000 / Math.max(700, S.rpm)), rnd = Math.random; let c = 0;
+    for (let m = 0; m < M; m++) { if (!on[m]) continue; let s = G[sg[m]], f = x[m] / s.ds, i = Math.min(s.n - 2, f | 0), a = s.o + i, t = f - i, v = un[a] * (1 - t) + un[a + 1] * t, R = this.rad[a], r = rr[m];
+      if (dt > 0) { if (s.k) v *= s.k === 3 ? 1.05 * (1.25 - .5 * r * r) : 1.17 * Math.max(.02, 1 - r * r) ** .15; const av = v < 0 ? -v : v; x[m] += v * dt; if (s.k) { const adv = av * dt / R, kick = Math.sqrt(adv) * (s.k === 3 ? .34 : s.k === 4 ? .10 : .115); let cx = r * Math.cos(ph[m]), cy = r * Math.sin(ph[m]); const kn = s.cv[2 * i], kb = s.cv[2 * i + 1], kk = Math.sqrt(kn * kn + kb * kb); if (kk > .02) { const D = adv * Math.min(.5, kk * .9), ex = kn / kk, ey = kb / kk, b = -cx * ey + cy * ex, h = cx * ex + cy * ey, q = 1 - r * r; const dh = -D * q * (1 - 5 * b * b), db = -D * q * 4 * b * h; cx += dh * ex - db * ey; cy += dh * ey + db * ex; } // due vortici contrapposti nelle curve
+            cx += (rnd() + rnd() - 1) * kick * 1.7; cy += (rnd() + rnd() - 1) * kick * 1.7; r = Math.sqrt(cx * cx + cy * cy); if (r > .95) { const q = (1.9 - Math.min(1.8, r)) / r; cx *= q; cy *= q; r = Math.abs(1.9 - r); } ph[m] = Math.atan2(cy, cx) + (s.k === 3 ? adv * .35 : 0); rr[m] = r; }
+        if (x[m] > s.L) { const n = s.nx.length, e = x[m] - s.L; if (!n) { on[m] = 0; this.free.push(m); continue; } let q = s.nx[0]; if (s.split) q = s.nx[rnd() < s.sh ? 0 : 1]; else if (n > 1) { let b = -1; for (const z of s.nx) { const h = Math.max(0, un[z.o + 2]) * rnd(); if (h > b) { b = h; q = z; } } } sg[m] = q.i; x[m] = Math.min(e, q.L * .5); s = q; }
+        else if (x[m] < 0) { const n = s.pv.length; if (!n) x[m] = 1e-4; else { const q = s.pv[n > 1 ? (rnd() * n) | 0 : 0]; x[m] = q.L + Math.max(x[m], -q.L * .5); sg[m] = q.i; s = q; } } f = x[m] / s.ds; i = Math.min(s.n - 2, f | 0); a = s.o + i; }
+      const l = v * tau / s.ds, o = c * 8; inst[o] = s.o + f; inst[o + 1] = rr[m] * .95; inst[o + 2] = ph[m]; inst[o + 3] = sd[m]; const mn = .0022 / s.ds; inst[o + 4] = l > 0 ? Math.max(l, mn) : Math.min(l, -mn); inst[o + 5] = s.o; inst[o + 6] = s.n; inst[o + 7] = (.45 + .85 * sd[m]) * (s.k === 4 ? .8 * Math.exp(-3.4 * x[m] / s.L) : s.k === 3 ? .75 : s.k === 0 ? .55 : s.k === 2 ? .85 : 1); c++; }
+    this.count = c; const gl = this.R.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst.subarray(0, c * 8));
+  }
+  // Gas nei cilindri: carica fresca, fronte di fiamma, gas combusti
+  cyls(S) { const Q = S.scene, out = []; for (let c = 0; c < 4; c++) { const T = this.cylAt(c, S.th, 1), p = this.cylAt(c, S.th, 0), phi = Q.phiOf(S.th, c); let xb = this.cylAt(c, S.th, 2); if (phi > 140 && phi < 360) xb = 1; else if (phi >= 360 && phi < 690) xb = 0; const z0 = Q.pistonZ(S.th, c), z1 = Q.deck + .0125, burn = xb > .001 && xb < .999, H = z1 - z0, Rf = burn ? Math.hypot(.036, H) * (.10 + .95 * Math.cbrt(xb)) : 0, Tb = burn ? Math.min(2750, T + (1 - xb) * 950) : T, Tu = burn ? Math.min(T, 780) : T, v = K => S.field === 'T' ? SCALE.T.f(K - 273) : S.field === 'p' ? SCALE.p.f(p / 1e5) : .12, d = clamp(p / 3e5, .55, 2.4); out.push({ box: [Q.X0, Q.CY[c], z0, z1], gas: [xb, Rf, 10 * d, (burn ? 60 : 13) * d], val: [v(Tu), v(Tb)] }); } return out; }
+}
+// Versi dei triangoli concordi con le normali
+function fixWinding(g) { const v = g.v, t = g.i; for (let k = 0; k < t.length; k += 3) { const a = t[k] * 8, b = t[k + 1] * 8, c = t[k + 2] * 8, x1 = v[b] - v[a], y1 = v[b + 1] - v[a + 1], z1 = v[b + 2] - v[a + 2], x2 = v[c] - v[a], y2 = v[c + 1] - v[a + 1], z2 = v[c + 2] - v[a + 2]; if ((y1 * z2 - z1 * y2) * (v[a + 3] + v[b + 3] + v[c + 3]) + (z1 * x2 - x1 * z2) * (v[a + 4] + v[b + 4] + v[c + 4]) + (x1 * y2 - y1 * x2) * (v[a + 5] + v[b + 5] + v[c + 5]) < 0) { const q = t[k + 1]; t[k + 1] = t[k + 2]; t[k + 2] = q; } } return g; }
+
+// ===== audio.js
+// ---------------------------------------------------------------- suono: legge le onde calcolate al terminale e le suona al regime voluto
+// Lo stesso codice gira nell'AudioWorklet o, se manca, in uno ScriptProcessor.
+const SYNTH = `
+class Synth{
+ constructor(sr,d){this.sr=sr;this.t=d.t;this.rpms=d.rpm;this.phase=0;this.r=[Math.random(),Math.random()];this.rpm=820;this.load=0;this.g=0;this.w=[1,0,0];this.T={rpm:820,load:0,g:0,w:[1,0,0]};this.n1=this.n2=this.n3=0;this.hp=0;this.hx=0;this.gp=0;this.gx=0;this.ha=Math.exp(-2*Math.PI*30/sr);this.lv=0;this.cnt=0;this.seed=12345;}
+ set(m){Object.assign(this.T,m);}
+ rd(q,r,ph){const M=q.M,x=ph*M,o=Math.floor(r*q.n)*M,i=x|0,f=x-i,a=q.d,L=a.length,p=o+i;let k=p+1,h=p-1,l=p+2;if(k>=L)k-=L;if(l>=L)l-=L;if(h<0)h+=L;const y0=a[h],y1=a[p],y2=a[k],y3=a[l],c1=.5*(y2-y0),c2=y0-2.5*y1+2*y2-.5*y3,c3=.5*(y3-y0)+1.5*(y1-y2);return ((c3*f+c2)*f+c1)*f+y1;}
+ run(out){const T=this.T,sr=this.sr,R=this.rpms,n=out.length,ks=1-Math.exp(-1/(sr*.045)),kw=1-Math.exp(-1/(sr*.035)),C=['stock','closed','open'];let peak=0;
+  let i=0;while(i<R.length-2&&this.rpm>R[i+1])i++;const cur=[];
+  for(let s=0;s<n;s++){this.rpm+=(T.rpm-this.rpm)*ks;this.load+=(T.load-this.load)*ks;this.g+=(T.g-this.g)*kw*.5;for(let c=0;c<3;c++)this.w[c]+=(T.w[c]-this.w[c])*kw;
+   if((s&31)===0){i=0;while(i<R.length-2&&this.rpm>R[i+1])i++;const f=Math.min(1,Math.max(0,(this.rpm-R[i])/(R[i+1]-R[i])));cur.length=0;for(let c=0;c<3;c++){if(this.w[c]<.0004&&T.w[c]<.0004)continue;for(const l of [0,1]){const lw=l?this.load:1-this.load;if(lw<.001)continue;for(const e of [0,1]){const w=(e?f:1-f)*lw;if(w<.0005)continue;cur.push([this.t[C[c]+(l?'_wot_':'_off_')+R[i+e]],w,c]);}}}}
+   this.phase+=this.rpm/120/sr;if(this.phase>=1){this.phase-=1;this.r=[Math.random(),(this.r[0]+0)%1];}
+   let y=0,nz=0;const ph=this.phase,fd=ph<.06?ph/.06:1;for(const q of cur){const a=q[0],w=q[1]*this.w[q[2]];let v=this.rd(a,this.r[0],ph);if(fd<1)v=v*fd+this.rd(a,this.r[1],ph)*(1-fd);y+=v*w*a.k;const e=a.e,x=ph*48,j=x|0;nz+=w*a.nk*(.35+.65*(e[j%48]+(e[(j+1)%48]-e[j%48])*(x-j))/255);}
+   this.seed=(this.seed*1664525+1013904223)|0;const wn=this.seed/2147483648;this.n1+=(wn-this.n1)*.42;this.n2+=(this.n1-this.n2)*.045;this.n3+=((this.n1-this.n2)-this.n3)*.55;
+   y=(y+this.n3*nz*2.6)*this.g;const h=y-this.hx+this.ha*this.hp;this.hx=y;this.hp=h;const h2=h-this.gx+this.ha*this.gp;this.gx=h;this.gp=h2;y=h2;const m=Math.abs(y);if(m>peak)peak=m;if(m>.72){const e=(m-.72)/.28;y=Math.sign(y)*(.72+.28*Math.tanh(e));}out[s]=y;}
+  this.lv=Math.max(peak,this.lv*.9);}
+}`;
+class Sound {
+  constructor(pack, core) { this.p = pack; this.core = core; this.on = false; this.vol = .8; this.cabin = false; }
+  // Volume: la differenza fra gli scarichi e' conservata al 70%, quella fra minimo e massimo regime e' ridotta, altrimenti il minimo sparirebbe
+  tables() { const { h, a } = this.p, t = {}, cv = this.core.curves, lev = (c, l, r) => cv[c][l].find(q => q.rpm === r).dBt; for (const k in h.t) { const [c, l, r] = k.split('_'), q = h.t[k], me = lev(c, l, +r), st = lev('stock', l, +r), d = Float32Array.from(a[k], v => v / 32000 * q.pk), ha = Math.exp(-TAU * 30 / h.ft); let x = 0, y = 0, y2 = 0, e = 0; for (let j = 0; j < 2; j++) for (const v of d) { const z = v - x + ha * y; x = v; const z2 = z - y + ha * y2; y = z; y2 = z2; if (j) e += z2 * z2; }
+      const rms = Math.sqrt(e / d.length), G = Math.min(10 ** ((.7 * me - .4 * st - 41 - 12.5 - me) / 20) / 2e-5, .25 / rms); t[k] = { M: q.M, n: q.n, d, e: a[k + 'e'], k: G, nk: 2e-5 * 10 ** (q.fl / 20) * G }; } return { t, rpm: this.core.rpm }; }
+  async start() {
+    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) throw new Error('audio'); const x = this.ctx = new C({ latencyHint: 'interactive' }), d = this.tables(); const src = SYNTH + `registerProcessor('musa',class extends AudioWorkletProcessor{constructor(o){super();this.s=null;this.port.onmessage=e=>{if(e.data.t)this.s=new Synth(sampleRate,e.data);else if(this.s)this.s.set(e.data);};}process(i,o){if(this.s)this.s.run(o[0][0]);for(let c=1;c<o[0].length;c++)o[0][c].set(o[0][0]);return true;}});`;
+      try { const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); await x.audioWorklet.addModule(u); this.node = new AudioWorkletNode(x, 'musa', { outputChannelCount: [2] }); this.node.port.postMessage(d); this.send = m => this.node.port.postMessage(m); }
+      catch (e) { const Sy = new Function(SYNTH + 'return Synth')(), s = new Sy(x.sampleRate, d), n = x.createScriptProcessor(2048, 0, 2); n.onaudioprocess = e => { const o = e.outputBuffer.getChannelData(0); s.run(o); e.outputBuffer.getChannelData(1).set(o); }; this.node = n; this.send = m => s.set(m); }
+      const f = (t, q, Q, g) => { const b = x.createBiquadFilter(); b.type = t; b.frequency.value = q; b.Q.value = Q; if (g) b.gain.value = g; return b; }, out = this.master = x.createGain(), dry = this.dry = x.createGain(), wet = this.wet = x.createGain(), l1 = f('lowpass', 420, .5), l2 = f('lowpass', 900, .4), bm = f('peaking', 105, 1.1, 5); this.an = x.createAnalyser(); this.an.fftSize = 8192; this.an.smoothingTimeConstant = .75; out.gain.value = this.vol; dry.gain.value = this.cabin ? 0 : 1; wet.gain.value = this.cabin ? .8 : 0; this.node.connect(dry).connect(out); this.node.connect(l1).connect(l2).connect(bm).connect(wet).connect(out); out.connect(this.an); this.an.connect(x.destination); }
+    await this.ctx.resume(); this.on = true; this.update();
+  }
+  stop() { this.on = false; if (this.send) this.send({ g: 0 }); }
+  setVol(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(v * v * 1.25, this.ctx.currentTime, .03); }
+  setCabin(c) { this.cabin = c; if (this.ctx) { this.dry.gain.setTargetAtTime(c ? 0 : 1, this.ctx.currentTime, .05); this.wet.gain.setTargetAtTime(c ? .8 : 0, this.ctx.currentTime, .05); } }
+  update(s) { if (s) this.st = s; if (this.send && this.st) this.send({ rpm: clamp(this.st.rpm, 700, 6600), load: this.st.load, w: this.st.w, g: this.on ? 1 : 0 }); }
+}
+
+// ===== state.js
+// ---------------------------------------------------------------- stato, configurazioni, inquadrature
+const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+const num = (x, d = 0) => x.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const CC = { stock: '#4C8FE0', closed: '#2BA08A', open: '#E9603A' };
+const CN = { stock: 'Originale', closed: 'Modificato, valvola chiusa', open: 'Modificato, valvola aperta' };
+
+const S = {
+  th: 40, rpm: 3000, load: 1, cfg: 'stock', valve: 0, vt: 0, auto: false, split: false, hear: 'stock', view: 'auto',
+  field: 'T', sel: [1, 0, 0], play: true, rate: 60, clock: 0, plot: 'p', level: 0,
+  look: { gas: true, metal: 0, fill: .38, streak: 1, size: .0011, cyl: 1, car: 1, bloom: .5 },
+};
+const cam = { yaw: 62, el: 14, dist: 5.2, fov: 30, t: [1.12, 0, .6] };
+let goal = null, dirty = true, R, core, scene, snd, seq = null, opKey = '', info = null, times = [];
+const flows = {}, ramps = {};
+
+const modKind = () => S.valve > .5 ? 'open' : 'closed';
+const kind = () => S.cfg === 'stock' ? 'stock' : modKind();
+const heard = () => S.split ? (S.hear === 'stock' ? 'stock' : modKind()) : kind();
+const active = () => S.split ? ['stock', modKind()] : [kind()];
+
+// Valore di una curva calcolata (coppia, contropressione, rumore...) a un regime e un carico qualsiasi
+function curve(c, k, rpm = S.rpm, load = S.load) {
+  const A = core.h.rpm; let i = 0; while (i < A.length - 2 && rpm > A[i + 1]) i++;
+  const t = clamp((rpm - A[i]) / (A[i + 1] - A[i])), q = l => { const a = core.h.curves[c][l]; return a[i][k] * (1 - t) + a[i + 1][k] * t; };
+  return q('wot') * load + q('off') * (1 - load);
+}
+const cvOf = (c, r, l) => curve(c, 'Nm', r, l) * r / 9549 * 1.35962;
+
+const LEVEL = [{ px: 1.15e6, ms: 4, q: 1 }, { px: .75e6, ms: 4, q: 1 }, { px: .48e6, ms: 1, q: 2 }];
+const VIEWS = {
+  auto: ['Auto', { yaw: 62, el: 14, dist: 5.2, t: [1.12, 0, .6] }],
+  motore: ['Motore', { yaw: 24, el: 14, dist: 1.5, t: [-.12, .13, .50] }],
+  coll: ['Collettore', { yaw: 36, el: 6, dist: 1.0, t: [-.26, .2, .47] }],
+  cat: ['Catalizzatore', { stock: { yaw: 14, el: 4, dist: .68, t: [-.3, .2, .44] }, mod: { yaw: 66, el: 12, dist: .95, t: [.4, .13, .25] } }],
+  centro: ['Centrale', { yaw: 76, el: 12, dist: 1.15, t: [1.16, 0, .27] }],
+  zaino: ['Zaino', { yaw: 118, el: 20, dist: 1.6, t: [2.78, -.39, .32] }],
+  sotto: ['Da sotto', { yaw: 88, el: -34, dist: 4.5, t: [1.2, 0, .3] }],
+  coda: ['Coda', { yaw: 203, el: 9, dist: 1.9, t: [2.95, -.3, .38] }],
+};
+
+const say = m => { const e = $('#toast'); e.textContent = m; e.classList.add('up'); clearTimeout(say.t); say.t = setTimeout(() => e.classList.remove('up'), 4600); };
+const press = (sel, v) => $$(sel + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
+const shown = {}, put = (k, el, v) => { if (shown[k] !== v) { shown[k] = v; el.textContent = v; } };
+
+function go(k) {
+  const v = VIEWS[k][1], p = v.stock ? v[S.cfg === 'stock' && !S.split ? 'stock' : 'mod'] : v;
+  goal = { yaw: cam.yaw + (mod(p.yaw - cam.yaw + 180, 360) - 180), el: p.el, dist: p.dist, t: [...p.t] };
+  S.view = k; press('#views', k); dirty = true;
+}
+function lockValve() { $('#valve').disabled = $('#autov').disabled = S.cfg === 'stock' && !S.split; }
+function setCfg(c) {
+  S.cfg = c; if (!S.split) S.hear = c; press('#cfg', c); lockValve(); opKey = ''; hearMark();
+  if (S.view === 'cat') go('cat'); if (info && info.cfg && info.cfg !== c) card(null); refresh();
+}
+function setValve(o, user) {
+  S.vt = o ? 1 : 0; const b = $('#valve'); b.setAttribute('aria-checked', !!o); b.querySelector('b').textContent = o ? 'aperta' : 'chiusa'; $('#disc').style.transform = `rotate(${o ? 90 : 0}deg)`;
+  if (user && S.auto) { S.auto = false; $('#autov').setAttribute('aria-pressed', false); } dirty = true;
+}
+function setField(k) {
+  S.field = k; S.sel = { T: [1, 0, 0], v: [0, 1, 0], p: [0, 0, 1] }[k]; press('#field', k);
+  const g = $('#bar').getContext('2d'), im = g.createImageData(256, 1), c = SCALE[k]; for (let i = 0; i < 256; i++) im.data.set([...rampRGB(k, i / 255), 255], i * 4); g.putImageData(im, 0, 0);
+  $('#ticks').innerHTML = c.ticks.map((t, i) => `<span style="left:${c.f(t) * 100}%">${num(t, k === 'p' ? 1 : 0)}${i === c.ticks.length - 1 ? ' ' + c.unit : ''}</span>`).join(''); dirty = true;
+}
+function setSplit(on) {
+  S.split = on; $('#split').setAttribute('aria-pressed', on); $('#divide').hidden = !on; S.hear = S.cfg; lockValve(); opKey = '';
+  Object.values(flows).forEach(f => f.alloc(on ? 2 : LEVEL[S.level].q)); $('#app').classList.toggle('split', on); hearMark(); size(); refresh();
+}
+const setPlay = on => { S.play = on; $('#play').textContent = on ? 'Pausa' : 'Riprendi'; dirty = true; };
+const hearMark = () => { $('#app').dataset.hear = S.hear; numbers.k = ''; };
+
+// Porta il campo di moto al regime e al carico attuali
+function sync() {
+  const a = active(), all = S.cfg === "mod" && !S.split ? ["stock", ...a] : a, k = a.join() + '|' + Math.round(S.rpm / 8) + '|' + S.load.toFixed(2); if (k === opKey) return; const old = opKey.split('|')[0]; opKey = k;
+  for (const c of all) { flows[c].setOp(S.rpm, S.load); if (old !== a.join()) flows[c].seeded = false; } dirty = true;
+}
+
+// ---------------------------------------------------------------- prove: minimo, sgasata, 0-100 km/h
+// Dati dell'auto: massa con conducente, rapporti stimati del cambio a 6 marce, tarati sugli 11,5 s ufficiali dell'originale
+const CAR = { m: 1210, R: .298, cda: .70, f: .012, g: [3.909, 2.158, 1.480, 1.121, .897, .744], fin: 4.071, eta: .94, shift: .35, up: 6350, launch: 4200 };
+function roadStep(q, dt, tor) {
+  const K = CAR, i = K.g[q.g] * K.fin, re = q.v / K.R * i * 30 / PI; q.t += dt; let F = 0;
+  if (q.sh > 0) { q.sh -= dt; q.rpm += (re - q.rpm) * (1 - Math.exp(-dt * 7)); }
+  else { const slip = q.g === 0 && re < K.launch; q.rpm = slip ? K.launch : re; F = tor(q.rpm) * (slip ? .95 : 1) * i * K.eta / K.R; if (q.rpm > K.up && q.g < 5) { q.g++; q.sh = K.shift; } }
+  F = Math.min(F, K.m * 9.81 * .52); const me = K.m * (1.03 + .0006 * i * i);
+  q.v = Math.max(0, q.v + (F - .5 * 1.2 * K.cda * q.v * q.v - K.m * 9.81 * K.f) / me * dt); return q;
+}
+const wotNm = c => r => curve(c, 'Nm', clamp(r, 820, 6500), 1);
+const zeroTo100 = c => { const q = { t: 0, v: 0, g: 0, sh: 0, rpm: CAR.launch }; while (q.v < 100 / 3.6 && q.t < 30) roadStep(q, .004, wotNm(c)); return q.t; };
+async function start(k) {
+  if (!snd.on) await power(true);
+  if (k === 'idle') { seq = null; S.rpm = 820; S.load = 0; } else if (k === 'blip') seq = { k, t: 0, w: 820 }; else seq = { k, t: 0, v: 0, g: 0, sh: 0, rpm: CAR.launch }; refresh();
+}
+function runSeq(dt) {
+  const q = seq;
+  if (q.k === 'blip') {
+    q.t += dt; const on = (q.t > .25 && q.t < .72) || (q.t > 2.1 && q.t < 2.95), J = .125, T = on ? wotNm(heard())(q.w) : q.w > 830 ? -14 - q.w * .0022 : 0;
+    q.w = clamp(q.w + T / J * 30 / PI * dt, 820, 6300); S.rpm = q.w; S.load += ((on ? 1 : 0) - S.load) * (1 - Math.exp(-dt * 22)); if (q.t > 3.2 && q.w <= 822) { seq = null; S.load = 0; }
+  } else if (q.k === 'run') {
+    const n = Math.max(1, Math.ceil(dt / .004)); for (let i = 0; i < n && q.v < 100 / 3.6; i++) roadStep(q, dt / n, wotNm(heard())); S.rpm = clamp(q.rpm, 820, 6500); S.load += ((q.sh > 0 ? 0 : 1) - S.load) * (1 - Math.exp(-dt * 26));
+    if (q.v >= 100 / 3.6) { say(`0–100 km/h in ${num(q.t, 1)} secondi, ${CN[heard()].toLowerCase()}. È una stima del calcolo.`); seq = { k: 'coast' }; }
+  } else { S.load -= S.load * (1 - Math.exp(-dt * 9)); S.rpm += (820 - S.rpm) * (1 - Math.exp(-dt * .9)); if (S.rpm < 840) { seq = null; S.rpm = 820; S.load = 0; } }
+}
+async function power(on) {
+  const b = $('#key'); if (on) { try { await snd.start(); } catch (e) { console.error(e); say('Questo browser non riesce a produrre il suono. La parte visiva funziona lo stesso.'); return; } } else { snd.stop(); seq = null; }
+  b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? 'Spegni il motore' : 'Accendi il motore';
+}
+
+// ===== deck.js
+// ---------------------------------------------------------------- quadro strumenti: contagiri, pedale, letture, grafico sul ciclo
+const A0 = -128, A1 = 128, rA = r => A0 + (A1 - A0) * r / 7000;
+
+function buildTach() {
+  const P = (a, r) => { const t = (a - 90) * PI / 180; return [(100 + r * Math.cos(t)).toFixed(2), (100 + r * Math.sin(t)).toFixed(2)]; }; let s = '';
+  for (let r = 0; r <= 7000; r += 250) {
+    const M = r % 1000 === 0, h = r % 500 === 0, red = r >= 6500;
+    s += `<path d="M${P(rA(r), 85)}L${P(rA(r), M ? 72 : h ? 77 : 80.5)}" stroke="${red ? '#C8232C' : '#1c1a17'}" stroke-width="${M ? 2.6 : 1.2}"/>`;
+    if (M) { const q = P(rA(r), 60); s += `<text x="${q[0]}" y="${+q[1] + 5}"${red ? ' fill="#C8232C"' : ''}>${r / 1000}</text>`; }
+  }
+  $('#tach').innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
+   <radialGradient id="iv" cx=".42" cy=".32" r=".8"><stop offset="0" stop-color="#FBF7EA"/><stop offset=".75" stop-color="#E9E1CB"/><stop offset="1" stop-color="#CFC5A9"/></radialGradient>
+   <linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3F5F7"/><stop offset=".45" stop-color="#7F868E"/><stop offset=".55" stop-color="#41464C"/><stop offset="1" stop-color="#C9CED3"/></linearGradient></defs>
+   <circle cx="100" cy="100" r="99" fill="url(#cr)"/><circle cx="100" cy="100" r="93" fill="#111315"/><circle cx="100" cy="100" r="90" fill="url(#iv)"/>
+   <path d="M${P(rA(6500), 82.5)}A82.5 82.5 0 0 1 ${P(rA(7000), 82.5)}" stroke="#C8232C" stroke-width="5" fill="none"/>${s}
+   <text class="u" x="100" y="128">giri/min x 1000</text><rect x="68" y="136" width="64" height="23" rx="3" fill="#1b1d1f"/><text class="d" x="100" y="153.5"></text>
+   <g id="needle"><path d="M97.2 118L98.9 20h2.2L102.8 118z" fill="#C8232C"/><circle cx="100" cy="100" r="11.5" fill="#17191b"/><circle cx="100" cy="100" r="7.5" fill="#2b2f33"/></g></svg>`;
+}
+function buildDeck() {
+  buildTach();
+  const T = $('#tach'), Pd = $('#pedal'), tr = Pd.querySelector('div');
+  const drag = (el, f) => { el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true }); f(e); e.preventDefault(); }); el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) f(e); }); };
+  const keys = (el, f) => el.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); seq = null; f(d); } });
+  drag(T, e => { const b = T.getBoundingClientRect(), a = Math.atan2(e.clientX - b.left - b.width / 2, -(e.clientY - b.top - b.height / 2)) * 180 / PI; seq = null; S.rpm = clamp((clamp(a, A0, A1) - A0) / (A1 - A0) * 7000, 800, 6500); });
+  drag(Pd, e => { const b = tr.getBoundingClientRect(); seq = null; S.load = clamp(1 - (e.clientY - b.top - 8) / (b.height - 16)); });
+  keys(T, d => S.rpm = clamp(S.rpm + d * 100, 800, 6500)); keys(Pd, d => S.load = clamp(S.load + d * .05));
+  T.addEventListener('wheel', e => { e.preventDefault(); seq = null; S.rpm = clamp(S.rpm - Math.sign(e.deltaY) * 60, 800, 6500); }, { passive: false });
+  $('#key').onclick = () => power(!snd.on); $$('[data-seq]').forEach(b => b.onclick = () => start(b.dataset.seq));
+  $('#vol').oninput = e => snd.setVol(e.target.value / 100); press('#ear', 0); $('#ear').onclick = e => { const b = e.target.closest('button'); if (b) { press('#ear', b.dataset.v); snd.setCabin(b.dataset.v === '1'); } };
+}
+function gauges() {
+  const t = $('#tach'), r = Math.round(S.rpm / 10) * 10, p = $('#pedal'), l = Math.round(S.load * 100);
+  $('#needle').style.transform = `rotate(${rA(S.rpm).toFixed(2)}deg)`; put('d', t.querySelector('.d'), num(r)); t.setAttribute('aria-valuenow', r); t.setAttribute('aria-valuetext', r + ' giri al minuto');
+  p.querySelector('i').style.height = l + '%'; p.querySelector('b').style.bottom = `calc(${l}% - ${(l * .16).toFixed(1)}px)`; put('l', p.querySelector('output'), l < 3 ? 'a vuoto' : l > 97 ? 'a fondo' : l + '%'); p.setAttribute('aria-valuenow', l); numbers();
+}
+function numbers() {
+  const c = heard(), mods = c !== 'stock', pos = Math.max;
+  const rows = [['Potenza', 'CV', pos(0, cvOf(c, S.rpm, S.load)), pos(0, cvOf('stock', S.rpm, S.load))], ['Coppia', 'Nm', pos(0, curve(c, 'Nm')), pos(0, curve('stock', 'Nm'))], ['Contropressione', 'mbar', curve(c, 'pb'), curve('stock', 'pb')], ['Temperatura gas', '°C', curve(c, 'T1'), curve('stock', 'T1')], ['Rumore a 0,5 m', 'dB(A)', curve(c, 'dBt'), curve('stock', 'dBt')]];
+  const run = seq && seq.k === 'run' ? `<div class="run"><dt>Prova 0–100</dt><dd>${num(seq.v * 3.6)}<small>km/h</small></dd><p>${num(seq.t, 1)} s, marcia ${seq.g + 1}</p></div>` : '';
+  const h = run + (run ? rows.filter(q => q[0] !== 'Temperatura gas') : rows).map(([n, u, v, s]) => { const D = Math.round(v) - Math.round(s); return `<div><dt>${n}</dt><dd>${num(v)}<small>${u}</small></dd><p>${mods ? (D === 0 ? 'come di serie' : (D > 0 ? '+' : '−') + num(Math.abs(D)) + ' sul serie') : ''}</p></div>`; }).join('');
+  if (numbers.k !== h) { numbers.k = h; const e = $('#nums'); e.style.setProperty('--c', CC[c]); e.innerHTML = `<h2>${CN[c]}</h2><dl>${h}</dl>`; }
+}
+
+// ---------------------------------------------------------------- grafico: pressione, onda sonora, ciclo del cilindro
+let geo = null, scrub = false;
+const near = (r, a) => a.reduce((p, q) => Math.abs(q - r) < Math.abs(p - r) ? q : p);
+function wave(c, n = 240) { // onda media di un ciclo al regime calcolato piu' vicino
+  const k = `${c}_${S.load > .5 ? 'wot' : 'off'}_${near(S.rpm, core.h.rpm)}`, q = snd.p.h.t[k], a = snd.p.a[k], o = [];
+  for (let i = 0; i <= n; i++) { const j = Math.floor(i / n * q.M) % q.M; let s = 0; for (let z = 0; z < q.n; z++) s += a[z * q.M + j]; o.push(s / q.n / 32000 * q.pk); } return o;
+}
+function legendKeys(cs, t) { const g = $('#chart').getContext('2d'); g.fillStyle = '#94A0AD'; g.textAlign = 'left'; g.fillText(t, 44, 10); const k = cs.map(c => `<span><i class="k k-${c}"></i>${c === 'stock' ? 'Originale' : c === 'open' ? 'Valvola aperta' : 'Valvola chiusa'}</span>`).join(''); if (legendKeys.k !== k) { legendKeys.k = k; $('#keys').innerHTML = k; } }
+function chart() {
+  const cv = $('#chart'), b = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = b.width, h = b.height; if (w < 60 || h < 40) return;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const c = cv.getContext('2d'), L = 38, Rr = 10, T = 18, B = 18, ink = '#A5AFBB', cur = heard(), cs = S.split || S.cfg === 'mod' ? ['stock', modKind()] : ['stock'];
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.font = '500 12px Saira,"DIN Alternate",sans-serif'; c.lineJoin = 'round'; c.textBaseline = 'middle'; geo = { L, R: Rr, w };
+  const X = t => L + t / 720 * (w - L - Rr);
+  const yAxis = (lo, hi, tk, f) => { const Y = v => T + (1 - (v - lo) / (hi - lo)) * (h - T - B); c.lineWidth = 1; for (const t of tk) { const y = Math.round(Y(t)) + .5; c.strokeStyle = '#2A2F36'; c.beginPath(); c.moveTo(L, y); c.lineTo(w - Rr, y); c.stroke(); c.fillStyle = ink; c.textAlign = 'right'; c.fillText(f(t), L - 6, y); } return Y; };
+  const line = (pts, k) => { c.globalAlpha = k === cur ? 1 : .8; c.strokeStyle = CC[k]; c.lineWidth = k === cur ? 2.2 : 1.7; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.globalAlpha = 1; };
+  const dot2 = p => { c.fillStyle = CC[cur]; c.strokeStyle = '#15181C'; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 5, 0, TAU); c.fill(); c.stroke(); }, vline = () => { c.strokeStyle = '#EDF1F5'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(X(S.th), T); c.lineTo(X(S.th), h - B); c.stroke(); };
+  if (S.plot === 'c') {
+    const V = t => (scene.deck - scene.pistonZ(t, 0)) * PI / 4 * .072 ** 2 * 1e6 + 34.2, x0 = Math.log(32), x1 = Math.log(390), XX = v => L + (Math.log(v) - x0) / (x1 - x0) * (w - L - Rr), Y = yAxis(Math.log10(.5), Math.log10(80), [0, 1], t => num(10 ** t)), pt = (q, t) => [XX(V(t)), Y(Math.log10(Math.max(.5, q.cylAt(0, t, 0) / 1e5)))];
+    c.fillStyle = ink; c.textAlign = 'center'; for (const v of [40, 100, 200, 370]) c.fillText(v + (v === 370 ? ' cm³' : ''), Math.min(w - 26, XX(v)), h - 8);
+    for (const k of cs) { const p = []; for (let t = 0; t <= 720; t += 4) p.push(pt(flows[k], t)); line(p, k); } dot2(pt(flows[cur], S.th)); legendKeys(cs, 'bar nel cilindro 1 al variare del volume'); return;
+  }
+  c.fillStyle = ink; c.textAlign = 'center'; for (let t = 0; t <= 720; t += 180) c.fillText(t + '°', clamp(X(t), L + 6, w - Rr - 12), h - 8);
+  if (S.plot === 'p') {
+    const tr = cs.map(k => { const q = flows[k], s = q.S.find(z => z.id === 'p1'), a = []; for (let t = 0; t <= 720; t += 4) a.push(q.v('p', s.o + 1, t) / 1e5); return a; });
+    let lo = .9, hi = 1.3; for (const a of tr) for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); } lo = Math.floor(lo * 5) / 5; hi = Math.ceil(hi * 5) / 5; const mxT = h > 120 ? 5 : 3, st = [.1, .2, .5, 1, 2].find(q => (hi - lo) / q <= mxT) || 2, tk = []; for (let v = Math.ceil(lo / st - 1e-6) * st; v <= hi + 1e-6; v += st) tk.push(v);
+    const e = core.h.spec.eng, o = 180 - e.EVO, z = 360 + e.EVC; c.fillStyle = 'rgba(233,96,58,.10)'; c.fillRect(X(o), T, X(z) - X(o), h - T - B); const Y = yAxis(lo, hi, tk, t => num(t, 1)); tr.forEach((a, i) => line(a.map((v, j) => [X(j * 4), Y(v)]), cs[i]));
+    if (w > 420) { c.fillStyle = ink; c.textAlign = 'right'; c.fillText('nella fascia la valvola di scarico è aperta', w - Rr, T + 2); } vline(); const k = tr[Math.max(0, cs.indexOf(cur))]; dot2([X(S.th), Y(k[Math.round(S.th / 4) % 181])]); legendKeys(cs, 'bar alla bocca del cilindro 1');
+  } else {
+    const tb = cs.map(k => wave(k)), hi = Math.max(...tb.flatMap(a => a.map(Math.abs))) * 1.08 || 1, st = 10 ** Math.floor(Math.log10(hi)), q = hi / st > 5 ? 4 * st : hi / st > 2 ? 2 * st : st, Y = yAxis(-hi, hi, [-q, 0, q], t => num(t, q < 1 ? 1 : 0));
+    tb.forEach((a, i) => line(a.map((v, j) => [X(j / (a.length - 1) * 720), Y(v)]), cs[i])); vline(); legendKeys(cs, 'pascal a mezzo metro dal terminale');
+  }
+}
+
+// ===== side.js
+// ---------------------------------------------------------------- pannello: confronto, progetto, spiegazioni
+const KS = ['stock', 'closed', 'open'], SHORT = { stock: 'Originale', closed: 'Valvola chiusa', open: 'Valvola aperta' };
+const keyRow = ks => `<p class="keys">${ks.map(k => `<span><i class="k k-${k}"></i>${SHORT[k]}</span>`).join('')}</p>`;
+const visible = id => !$(id).hidden && $(id).offsetParent !== null;
+const best = (c, f) => { const v = core.h.rpm.map(r => f(c, r)), m = Math.max(...v), i = v.findIndex(x => x > m - .35); return [m, core.h.rpm[i]]; }; // massimo e primo regime in cui e' praticamente raggiunto
+
+// ------------------------------------------------ grafici piccoli sul regime, con mirino condiviso
+const MINI = [
+  { id: 'cv', t: 'Potenza', u: 'CV', f: (c, r) => cvOf(c, r, 1), y: [0, 110], k: [0, 25, 50, 75, 100], d: 1 },
+  { id: 'nm', t: 'Coppia', u: 'Nm', f: (c, r) => curve(c, 'Nm', r, 1), y: [90, 135], k: [90, 100, 110, 120, 130], d: 1 },
+  { id: 'pb', t: 'Contropressione al catalizzatore', u: 'mbar', f: (c, r) => curve(c, 'pb', r, 1), y: [0, 330], k: [0, 100, 200, 300], d: 0 },
+  { id: 'db', t: 'Rumore a mezzo metro dal terminale', u: 'dB(A)', f: (c, r) => curve(c, 'dBt', r, 1), y: [60, 110], k: [60, 70, 80, 90, 100, 110], d: 0 },
+];
+const MX = { L: 34, R: 8, T: 8, B: 20, H: 142, lo: 820, hi: 6500 }, mx = (r, w) => MX.L + (r - MX.lo) / (MX.hi - MX.lo) * (w - MX.L - MX.R);
+function drawMini(m) {
+  const el = $('#m-' + m.id), w = el.clientWidth, h = MX.H; if (w < 80) return; const Y = v => MX.T + (1 - (v - m.y[0]) / (m.y[1] - m.y[0])) * (h - MX.T - MX.B), R = core.h.rpm;
+  const g = m.k.map(v => `<line x1="${MX.L}" x2="${w - MX.R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${MX.L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`).join(''), x = [1000, 2000, 3000, 4000, 5000, 6000].map(r => `<text x="${mx(r, w).toFixed(1)}" y="${h - 5}" text-anchor="middle">${num(r)}</text>`).join('');
+  const L = KS.map(k => `<path d="${R.map((r, i) => (i ? 'L' : 'M') + mx(r, w).toFixed(1) + ' ' + Y(m.f(k, r)).toFixed(1)).join('')}" stroke="${CC[k]}" fill="none" stroke-width="2" stroke-linejoin="round"/>`).join('');
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${m.t} in ${m.u} da 820 a 6500 giri per le tre configurazioni">${g}${x}${L}<line class="now" y1="${MX.T}" y2="${h - MX.B}"/><g class="hov" hidden><line y1="${MX.T}" y2="${h - MX.B}"/>${KS.map(k => `<circle r="4" fill="${CC[k]}"/>`).join('')}</g></svg><div class="tip" hidden></div>`; m.Y = Y; m.w = w;
+}
+function hoverMini(r) {
+  for (const m of MINI) {
+    const el = $('#m-' + m.id), hv = el.querySelector('.hov'), tip = el.querySelector('.tip'); if (!hv) continue; hv.toggleAttribute('hidden', r === null); tip.hidden = r === null; if (r === null) continue; const x = mx(r, m.w);
+    hv.querySelector('line').setAttribute('x1', x); hv.querySelector('line').setAttribute('x2', x); hv.querySelectorAll('circle').forEach((c, i) => { c.setAttribute('cx', x); c.setAttribute('cy', m.Y(m.f(KS[i], r))); });
+    tip.innerHTML = `<b>${num(r)} giri</b>` + KS.map(k => `<span><i class="k k-${k}"></i>${num(m.f(k, r), m.d)} ${m.u}</span>`).join(''); tip.style.left = x > m.w / 2 ? '' : x + 10 + 'px'; tip.style.right = x > m.w / 2 ? m.w - x + 10 + 'px' : '';
+  }
+}
+
+// ------------------------------------------------ suono per bande d'ottava
+const BANDS = [31, 63, 125, 250, 500, 1000, 2000, 4000], bandCache = {};
+const Aw = f => { const g = f * f; return 1.2589 * 148693636 * g * g / ((g + 424.36) * Math.sqrt((g + 11599.29) * (g + 544496.41)) * (g + 148693636)); };
+function bands(c) {
+  const l = S.load > .5 ? 'wot' : 'off', r = near(S.rpm, core.h.rpm), key = `${c}_${l}_${r}`; if (bandCache[key]) return bandCache[key]; const w = wave(c, 0 + snd.p.h.t[key].M).slice(0, -1), M = w.length, e = BANDS.map(() => 0), f0 = r / 120, H = Math.min(M / 2 - 1, Math.floor(5600 / f0));
+  for (let h = 1; h <= H; h++) { const a = TAU * h / M, k = 2 * Math.cos(a); let s1 = 0, s2 = 0; for (let i = 0; i < M; i++) { const s0 = w[i] + k * s1 - s2; s2 = s1; s1 = s0; } const p = 2 * (s1 * s1 + s2 * s2 - k * s1 * s2) / (M * M), f = h * f0, b = BANDS.findIndex(q => f < q * 1.414); if (b >= 0) e[b] += p * Aw(f) ** 2; }
+  const fl = curve(c, 'dBf', r, l === 'wot' ? 1 : 0), nz = [0, .01, .03, .09, .2, .28, .24, .15]; return bandCache[key] = e.map((x, i) => 10 * Math.log10(x / 4e-10 + 10 ** (fl / 10) * nz[i] + 1e-3));
+}
+function drawBands() {
+  const el = $('#bands'), w = el.clientWidth, h = 158; if (w < 80) return; const L = 34, B = 20, T = 8, lo = 20, hi = 110, Y = v => T + (1 - (clamp(v, lo, hi) - lo) / (hi - lo)) * (h - T - B), gw = (w - L - 6) / 8, bw = Math.min(11, (gw - 8) / 3), D = KS.map(bands);
+  const g = [20, 40, 60, 80, 100].map(v => `<line x1="${L}" x2="${w - 6}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="Livello del suono per bande di frequenza">${g}${BANDS.map((f, i) => { const x0 = L + gw * i + (gw - 3 * bw - 4) / 2; return `<g><title>${f} Hz: ${KS.map((k, j) => `${SHORT[k]} ${num(D[j][i])} dB(A)`).join(', ')}</title><rect x="${L + gw * i}" y="${T}" width="${gw}" height="${h - T - B}" fill="transparent"/>${KS.map((k, j) => { const y = Y(D[j][i]), H = Y(lo) - y; return H < 1 ? '' : `<path d="M${(x0 + j * (bw + 2)).toFixed(1)} ${Y(lo).toFixed(1)}v${-Math.max(0, H - 3).toFixed(1)}q0-3 3-3h${(bw - 6).toFixed(1)}q3 0 3 3v${Math.max(0, H - 3).toFixed(1)}z" fill="${CC[k]}"/>`; }).join('')}<text x="${(L + gw * (i + .5)).toFixed(1)}" y="${h - 5}" text-anchor="middle">${f >= 1000 ? f / 1000 + 'k' : f}</text></g>`; }).join('')}</svg>`;
+}
+
+// ------------------------------------------------ temperatura lungo la linea
+const PATHS = { stock: ['p1', 'cin', 'cat', 'cou', 'line', 'tc', 'ret', 'ta', 'tail'], open: ['p1', 'ja', 'sa', 'jc', 'fd', 'kin', 'kat', 'kou', 'mp', 'yy', 'by'], closed: ['p1', 'ja', 'sa', 'jc', 'fd', 'kin', 'kat', 'kou', 'mp', 'yy', 'mi', 'tc', 'mr', 'ta', 'mt'] };
+function drawTemp() {
+  const el = $('#templ'), w = el.clientWidth, h = 158; if (w < 80) return; const L = 38, B = 20, T = 8, Y = v => T + (1 - v / 1100) * (h - T - B), X = d => L + d / 5.2 * (w - L - 8), ks = ['stock', modKind()];
+  const ln = ks.map(k => { const f = flows[k]; if (f.key2 !== opTag()) { f.setOp(S.rpm, S.load); f.key2 = opTag(); } let d = 0; const p = []; for (const id of PATHS[k]) { const s = f.S.find(q => q.id === id); for (let i = 0; i < s.n; i++) p.push([d + i * s.ds, f.meanT(s.o + i) - 273]); d += s.L; } return `<path d="${p.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('')}" stroke="${CC[k]}" fill="none" stroke-width="2" stroke-linejoin="round"/>`; }).join('');
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="Temperatura media del gas dalla valvola al terminale">${[0, 250, 500, 750, 1000].map(v => `<line x1="${L}" x2="${w - 8}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('')}${[0, 1, 2, 3, 4, 5].map(d => `<text x="${X(d)}" y="${h - 5}" text-anchor="middle">${d} m</text>`).join('')}${ln}</svg>`;
+}
+const opTag = () => Math.round(S.rpm / 8) + '|' + S.load.toFixed(2);
+
+// ------------------------------------------------ tavola quotata del modificato, dalle stesse coordinate del calcolo
+function sheet() {
+  const G = core.h.geo.mod, k = .30, x0 = -400, W = (3260 - x0) * k, X = x => (x - x0) * k, P = (t, f) => t.p.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + f(p).toFixed(1)).join(''), side = 34, Zs = z => side + (760 - z) * k, top = 280, Ys = y => top + (y + 620) * k;
+  const lines = [[G.prim[0], 38], [G.prim[1], 38], [G.prim[2], 38], [G.prim[3], 38], [G.sec[0], 44.5], [G.sec[1], 44.5], [{ p: [G.colA.a, G.colA.b] }, 58], [{ p: [G.colB.a, G.colB.b] }, 58], [{ p: [G.col.a, G.col.b] }, 66], [G.front, 50.8], [G.mp, 50.8], [{ p: [G.mp.p[G.mp.p.length - 1], G.y.c, G.mi.p[0]] }, 58], [{ p: [G.y.c, G.by.p[0]] }, 58], [G.mi, 50.8], [G.mt, 42.4], [G.by, 50.8]], view = f => lines.map(([t, d]) => `<path class="tb" d="${P(t, f)}" stroke-width="${d * k}"/>`).join('') + lines.map(([t]) => `<path class="cl" d="${P(t, f)}"/>`).join('');
+  const bodyS = `<rect class="bd" x="${X(G.res.a[0])}" y="${Zs(258 + 57)}" width="${350 * k}" height="${114 * k}" rx="4"/><rect class="bd" x="${X(G.muf.x[0])}" y="${Zs(G.muf.z + 80)}" width="${420 * k}" height="${160 * k}" rx="6"/>`, bodyT = `<rect class="bd" x="${X(G.res.a[0])}" y="${Ys(-57)}" width="${350 * k}" height="${114 * k}" rx="4"/><rect class="bd" x="${X(G.muf.x[0])}" y="${Ys(G.muf.y - 100)}" width="${420 * k}" height="${200 * k}" rx="6"/>`;
+  const catP = f => { const a = G.cat.a, b = G.cat.b, m = t => a.map((v, i) => v + (b[i] - v) * t), q = m(.28), r = m(.72); return `<path class="bd" d="M${X(q[0])} ${f(q)}L${X(r[0])} ${f(r)}" style="stroke:var(--bd);stroke-width:${106 * k}px"/>` + [[a, q, 78], [r, b, 78]].map(([m1, m2, d]) => `<path class="bd" d="M${X(m1[0])} ${f(m1)}L${X(m2[0])} ${f(m2)}" style="stroke:#9aa5af;stroke-width:${d * k}px"/>`).join(''); };
+  const marks = [[-245, 'flangia'], [66, 'unione'], [158, 'flessibile'], [318, 'catalizzatore'], [548, ''], [1010, 'risonatore'], [1360, ''], [2510, 'Y'], [2720, 'valvola'], [3080, ''], [3192, 'terminali']], yb = Zs(88), dim = marks.map(([x, t], i) => { const n = marks[i + 1], a = `<path class="dm" d="M${X(x)} ${yb - 6}v12"/>`; return n ? a + `<path class="dm" d="M${X(x)} ${yb}H${X(n[0])}"/><text x="${(X(x) + X(n[0])) / 2}" y="${yb + (n[0] - x < 130 ? 20 : -5)}" text-anchor="middle">${n[0] - x}</text>` : a; }).join('');
+  const lab = [[-300, 700, 'Primari Ø 38 × 1,5, 400 mm'], [-100, 300, ''], [250, 330, 'Ø 50,8 × 1,5'], [430, 330, '']].filter(q => q[2]).map(q => `<text x="${X(q[0] + 90)}" y="${Zs(q[1])}">${q[2]}</text>`).join('') + `<text x="${X(330)}" y="${Zs(400)}">Catalizzatore 200 celle, Ø 101,6 × 100</text><text x="${X(1010)}" y="${Zs(360)}">Risonatore Ø 114 × 350</text><text x="${X(2180)}" y="${Zs(470)}">Scavalca l’assale</text><text x="${X(2600)}" y="${Zs(560)}">Valvola Ø 51 e motorino 12 V</text><text x="${X(2690)}" y="${Zs(178)}">Zaino 200 × 160 × 420</text>`;
+  const labT = `<text x="${X(-330)}" y="${Ys(420)}">Coppie 1-4 e 2-3</text><text x="${X(10)}" y="${Ys(300)}">Secondari Ø 44,5 × 1,5, 500 mm</text><text x="${X(2660)}" y="${Ys(-250)}">Ramo diretto Ø 50,8</text><text x="${X(2660)}" y="${Ys(-600)}">Zaino</text>`;
+  return `<div class="sheet"><svg width="${W}" height="578" role="img" aria-label="Tavola dello scarico modificato, vista di fianco e dall’alto, quote in millimetri"><text class="h" x="6" y="18">Vista di fianco</text>${view(p => Zs(p[2]))}${catP(p => Zs(p[2]))}${bodyS}<rect class="vl" x="${X(2694)}" y="${Zs(425)}" width="${56 * k}" height="${60 * k}"/>${lab}${dim}<text class="h" x="6" y="${top - 6}">Vista dall’alto, lato sinistro dell’auto in alto</text>${view(p => Ys(p[1]))}${catP(p => Ys(p[1]))}${bodyT}${labT}</svg></div>`;
+}
+
+const BOM = [
+  ['Flangia testata, inox 304, 10 mm', '1', '1,1 kg', '4 fori da 34 mm, dima dalla guarnizione originale'], ['Primari inox 304, Ø 38 × 1,5', '4 × 400 mm', '2,2 kg', 'lunghezza uguale entro 5 mm'], ['Unioni 2 in 1 per i primari', '2', '0,4 kg', 'uscita Ø 44,5'], ['Secondari inox 304, Ø 44,5 × 1,5', '2 × 500 mm', '1,6 kg', 'curve a raggio costante'], ['Unione 2 in 1 finale', '1', '0,3 kg', 'uscita Ø 50,8'], ['Flessibile inox Ø 50, 100 mm', '1', '0,5 kg', 'con maglia interna'],
+  ['Catalizzatore metallico 200 celle', '1', '1,6 kg', 'Ø 101,6 × 100 mm, Euro 4'], ['Attacchi sonda lambda M18 × 1,5', '2', '0,1 kg', 'prima e dopo il catalizzatore'], ['Tubo inox 304, Ø 50,8 × 1,5', '2,8 m', '5,1 kg', 'linea e ramo diretto'], ['Risonatore passante Ø 114 × 350', '1', '2,4 kg', 'tubo forato al 33%, lana basaltica'], ['Derivazione a Y Ø 50,8', '1', '0,4 kg', 'rami a 20-25 gradi'],
+  ['Valvola a farfalla elettrica Ø 51, 12 V', '1', '1,1 kg', 'con centralina e telecomando'], ['Zaino ovale 200 × 160 × 420', '1', '5,5 kg', '3 camere, tubi interni Ø 42,4, lana al centro'], ['Terminali inox Ø 77', '2', '0,5 kg', 'taglio obliquo'], ['Fascette, staffe, gommini', '1 serie', '1,0 kg', 'gommini originali riutilizzabili'],
+];
+const COST = [['Collettore 4-2-1', 450, 700], ['Catalizzatore 200 celle', 150, 350], ['Valvola con centralina', 60, 180], ['Risonatore e zaino', 250, 450], ['Tubi, curve, flessibile, fascette', 150, 250], ['Manodopera, 12-16 ore', 500, 900]];
+const STEPS = ['Auto su ponte o cavalletti, motore freddo, batteria scollegata.', 'Smonta la linea originale e conservala: serve per tornare indietro e per la revisione.', 'Ricava la dima della flangia dalla guarnizione originale e punta i primari con la testata a portata di mano.', 'Punta il collettore sull’auto. Controlla almeno 30 mm d’aria da radiatore, coppa, semiassi e tubi.', 'Salda a TIG con gas anche all’interno del tubo, per non lasciare gocce nel flusso.', 'Rimonta le due sonde lambda: la prima subito prima del catalizzatore, la seconda subito dopo.', 'Monta la linea centrale con fascette e gommini, senza forzare: deve restare allineata da sola.', 'Prova l’ingombro di zaino e ramo diretto vicino alla ruota di scorta e alla ruota sinistra, poi salda la Y.', 'Monta la valvola con il motorino in alto, lontano da acqua e sassi. Alimentala sotto chiave con fusibile da 10 A.', 'Avvia, cerca perdite a freddo con acqua saponata, riscalda, riserra tutto dopo 50 km.', 'Controlla che non ci siano spie accese e fai misurare i gas di scarico.'];
+const SOURCES = [['Potenza, coppia, alesaggio e corsa', 'https://www.ultimatespecs.com/it/auto-caratteristiche-tecniche/Lancia/1914/Lancia-Musa-14-16v.html', 'ultimatespecs'], ['Condotti, alzata e bocche del FIRE 16v', 'https://thesis.unipd.it/retrieve/0d221c63-9695-4d41-bf5b-0b6a21bb2fee/Tesi_di_Laurea_-_Mattia_Milan_-_1014203.pdf', 'tesi, Università di Padova'], ['Valvola di aspirazione 843A1.000', 'https://www.rdengineparts.com/prodotto/fiat-1-2-16v-lancia-y-multipla-idea-valvola-di-aspirazione/', 'rdengineparts'], ['Camera di scoppio, pistoni, distribuzione', 'https://www.fiat-lancia.org.rs/Manuals/Fiat/Nuova_Bravo/Fiat_NuovaBravo_1.4TjetEngine.pdf', 'documento Fiat sul 1.4 16v'], ['Biella da 129 mm', 'https://fcp-engineering.com/652-4-16-16v', 'FCP Engineering'], ['Limitatore a 6500 giri', 'https://en.wikipedia.org/wiki/Fully_Integrated_Robotised_Engine', 'Wikipedia'], ['Collettore 4-2-1 per questo motore', 'https://www.protoxide.eu/en/steel-manifolds-for-aspirated-engines/834-steel-exhaust-manifolds-fiat-panda-100hp-1400-16v-4-2-1-inox.html', 'Protoxide'], ['Articoli 78, 79 e 155 del Codice della strada', 'https://aci.gov.it/codice-della-strada/art-78/', 'ACI']];
+
+function sideInit() {
+  const P = {}, N = {}; for (const c of KS) { P[c] = best(c, (k, r) => cvOf(k, r, 1)); N[c] = best(c, (k, r) => curve(k, 'Nm', r, 1)); } const z = Object.fromEntries(KS.map(c => [c, zeroTo100(c)])), row = (t, f) => `<tr><th scope="row">${t}</th>${KS.map(c => `<td>${f(c)}</td>`).join('')}</tr>`, d1 = Math.round(P.open[0] - P.stock[0]), q42 = c => curve(c, 'dBt', 4200, 1);
+  $('#p-cmp').innerHTML = `<h2>Circa ${d1} CV in più, contropressione più che dimezzata</h2><p>A valvola chiusa il suono resta vicino a quello di serie. Aprendola cresce di circa ${num(q42('open') - q42('stock'))} dB(A) a 4200 giri: per l’orecchio, quasi cinque volte più forte.</p>
+   <div class="scroll"><table><thead><tr><th scope="col">A fondo</th>${KS.map(c => `<th scope="col"><i class="k k-${c}"></i>${SHORT[c]}</th>`).join('')}</tr></thead><tbody>${row('Potenza massima', c => `${num(P[c][0])} CV<small>a ${num(P[c][1])} giri</small>`)}${row('Coppia massima', c => `${num(N[c][0])} Nm<small>a ${num(N[c][1])} giri</small>`)}${row('Coppia a 2000 giri', c => `${num(curve(c, 'Nm', 2000, 1))} Nm`)}${row('Contropressione a 5800', c => `${num(curve(c, 'pb', 5800, 1))} mbar`)}${row('Rumore a 4200', c => `${num(q42(c))} dB(A)`)}${row('0–100 km/h', c => `${num(z[c], 1)} s`)}</tbody></table></div>
+   <p class="note">Il motore è lo stesso in tutti i casi: cambia solo lo scarico, con la centralina di serie. L’originale è tarato sui dati ufficiali (95 CV, 128 Nm, 11,5 s).</p>
+   <h3>Da 820 a 6500 giri, a fondo</h3>${keyRow(KS)}${MINI.map(m => `<h4>${m.t}<small>${m.u}</small></h4><div class="mini" id="m-${m.id}"></div>`).join('')}
+   <h3>Il suono, dai bassi agli acuti</h3><p>Livello in dB(A) per banda di frequenza in Hz, al regime del contagiri.</p>${keyRow(KS)}<div class="mini" id="bands"></div>
+   <h3>Quanto si raffredda il gas</h3><p>Temperatura media in °C, dalla valvola del cilindro 1 all’uscita.</p><p class="keys" id="tkeys"></p><div class="mini" id="templ"></div>`;
+  const tot = COST.reduce((a, c) => [a[0] + c[1], a[1] + c[2]], [0, 0]);
+  $('#p-prj').innerHTML = `<h2>Scarico completo con valvola allo zaino</h2><p>Dal collettore ai terminali è tutto nuovo, catalizzatore compreso. Prima dello zaino il tubo si divide: un ramo passa nel silenziatore, l’altro va dritto e ha la valvola elettronica.</p>
+   ${sheet()}<p class="note">Quote in millimetri, ricavate dallo stesso modello usato per il calcolo. Gli ingombri sotto l’auto sono stimati: misura prima di tagliare. Scorri la tavola di lato per vederla tutta.</p>
+   <h3>Perché queste misure</h3><ul><li><b>Primari da 400 mm e secondari da 500 mm.</b> Ho confrontato lunghezze da 300 a 600 mm e diametri da 32 a 43 mm: queste sono fra le migliori per coppia media da 2500 a 6300 giri, senza perdere ai bassi. Misure vicine cambiano meno di 1 Nm. I secondari non possono essere più corti, per come è fatto il vano motore.</li><li><b>Linea da 50,8 mm.</b> Con 54 mm si guadagnerebbe meno di mezzo Nm, ma il tubo sarebbe più ingombrante e il suono più vuoto.</li><li><b>Zaino a tre passaggi.</b> La prima versione, più semplice, a valvola chiusa era troppo rumorosa. La camera centrale con la lana ha risolto il problema senza costare coppia.</li></ul>
+   <h3>Come lavora la valvola</h3><div class="two"><div><h4>Chiusa</h4><p>Tutto il gas passa nello zaino. È la posizione a motore spento, in città e di notte.</p></div><div><h4>Aperta</h4><p>Circa il 60% del gas prende la via diretta. Contropressione dimezzata e suono pieno.</p></div></div><p>In automatico si apre oltre 3000 giri con il gas premuto, o comunque sopra 4200, e si richiude quando lasci. Serve una centralina che legga giri e acceleratore, per esempio dalla presa diagnosi, e un modello con ritorno a molla: se manca corrente deve richiudersi da solo.</p>
+   <h3>Distinta dei pezzi</h3><div class="scroll"><table class="bom"><thead><tr><th scope="col">Pezzo</th><th scope="col">Quantità</th><th scope="col">Peso</th></tr></thead><tbody>${BOM.map(b => `<tr><th scope="row">${b[0]}<small>${b[3]}</small></th><td>${b[1]}</td><td>${b[2]}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Peso totale stimato</th><td></td><td>${num(BOM.reduce((a, b) => a + parseFloat(b[2].replace(',', '.')), 0))} kg</td></tr></tfoot></table></div>
+   <h3>Montaggio</h3><ol>${STEPS.map(s => `<li>${s}</li>`).join('')}</ol>
+   <h3>Quanto costa, più o meno</h3><div class="scroll"><table><tbody>${COST.map(c => `<tr><th scope="row">${c[0]}</th><td>${num(c[1])}–${num(c[2])} €</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Totale</th><td>${num(tot[0])}–${num(tot[1])} €</td></tr></tfoot></table></div><p class="note">Stime orientative. I prezzi trovati in rete sono 539 € per un 4-2-1 destinato a questo motore e 60–176 € per le valvole da 51 mm.</p>
+   <h3>Prima di usarlo su strada</h3><ul><li>Così com’è, questo impianto non è omologato. Per la strada servono catalizzatore e silenziatori omologati per il tuo modello, oppure l’aggiornamento della carta di circolazione dopo visita e prova in Motorizzazione.</li><li>A valvola aperta il silenziatore viene escluso: usala in pista o in area privata.</li><li>Circolare con modifiche non approvate costa da 430 a 1.731 euro e il ritiro della carta di circolazione (articolo 78). Il silenziatore alterato costa da 42 a 173 euro (articolo 155).</li><li>Una perdita nello scarico può portare monossido di carbonio in abitacolo. Fai controllare saldature, tenuta e distanze da serbatoio e tubi dei freni a un’officina.</li></ul>`;
+  $('#p-how').innerHTML = `<h2>Onde di pressione, non solo fumo</h2><p>Quando la valvola di scarico si apre, nel cilindro ci sono ancora circa 4 bar. Il gas esce di colpo e lancia nel tubo un’onda che corre a oltre 600 metri al secondo, molto più veloce del gas stesso. A ogni cambio di sezione una parte torna indietro.</p>
+   <h3>Cosa guardare</h3><ul><li><b>Colore temperatura:</b> gli impulsi chiari partono dai cilindri e si raffreddano lungo la linea.</li><li><b>Colore pressione:</b> si vedono le onde andare e tornare. Il blu è aspirazione, l’arancio spinta.</li><li><b>Grafico della pressione:</b> con il 4-2-1 la pressione scende proprio mentre la valvola è ancora aperta. È quel vuoto che aiuta il motore.</li><li><b>Zaino:</b> apri e chiudi la valvola e guarda quale strada prende il gas.</li></ul>
+   <h3>Come è fatto il calcolo</h3><p>Un programma scritto apposta risolve le equazioni della gasdinamica in ogni centimetro di aspirazione e scarico, circa centomila volte per ogni secondo di funzionamento, insieme a combustione, valvole, attrito e calore ceduto alle pareti. Sono stati calcolati 108 casi: 18 regimi, a vuoto e a fondo, per tre scarichi. Fra un caso e l’altro la pagina interpola.</p><p>Il suono nasce dallo stesso calcolo: è la variazione del flusso all’uscita del terminale, con un fruscio aggiunto in base alla velocità del gas. Non ci sono registrazioni.</p>
+   <h3>Cosa è misurato e cosa è stimato</h3><ul><li><b>Da fonti:</b> cilindrata, alesaggio, corsa, compressione, potenza, coppia, valvole di aspirazione, condotti, forma dei pezzi di scarico originali dalle foto dei ricambi, dimensioni dell’auto.</li><li><b>Tarato:</b> fasi e alzata delle valvole, attriti e aspirazione, finché l’originale ha dato 95 CV a 5800 giri e 128 Nm a 4500.</li><li><b>Stimato:</b> diametri e lunghezze della linea originale, interno dei silenziatori, lato di uscita dello scarico, rapporti del cambio, rumore di flusso, suono in abitacolo.</li></ul><p>Lungo i tubi il moto è calcolato in una dimensione. La disposizione delle scie nella sezione, i vortici nelle curve e il movimento nelle camere sono ricostruiti. I cavalli guadagnati sono una stima: solo un banco prova può confermarli.</p><p>Il volume è adattato agli altoparlanti: le differenze fra gli scarichi sono ridotte di circa un terzo, altrimenti l’originale non si sentirebbe. Con le cuffie si apprezzano meglio i bassi.</p>
+   <h3>Comandi rapidi</h3><p><kbd>Spazio</kbd> ferma l’immagine, <kbd>O</kbd> originale, <kbd>M</kbd> modificato, <kbd>V</kbd> valvola. Trascina per girare, rotella per avvicinare, tasto destro per spostare.</p>
+   <h3>Fonti</h3><ul>${SOURCES.map(s => `<li>${s[0]}: <a href="${s[1]}" target="_blank" rel="noopener">${s[2]}</a></li>`).join('')}</ul><p class="by">Creato da <a href="https://github.com/simocia99" target="_blank" rel="noopener">simocia99</a>, dicembre 2026.</p>`;
+  for (const m of MINI) { const el = $('#m-' + m.id), mv = e => { const b = el.getBoundingClientRect(), r = MX.lo + (e.clientX - b.left - MX.L) / (b.width - MX.L - MX.R) * (MX.hi - MX.lo); hoverMini(near(clamp(r, MX.lo, MX.hi), core.h.rpm)); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerdown', mv); el.addEventListener('pointerleave', () => hoverMini(null)); }
+}
+let sideKey = '', sideT = 0;
+function sideRefresh() { sideKey = ''; if (!core || !visible('#p-cmp')) return; MINI.forEach(drawMini); sideTick(); }
+function sideTick() {
+  if (!visible('#p-cmp')) return; for (const m of MINI) { const l = $('#m-' + m.id + ' .now'); if (l && m.w) { const x = mx(clamp(S.rpm, MX.lo, MX.hi), m.w).toFixed(1); if (l.getAttribute('x1') !== x) { l.setAttribute('x1', x); l.setAttribute('x2', x); } } }
+  const k = opTag() + modKind(), now = performance.now(); if (k === sideKey || now - sideT < 350) return; sideT = now; sideKey = k; drawBands(); drawTemp(); $('#tkeys').innerHTML = keyRow(['stock', modKind()]).replace(/^<p[^>]*>|<\/p>$/g, '');
+}
+
+// ===== main.js
+// ---------------------------------------------------------------- etichette sui pezzi, con i valori calcolati in quel punto
+// s = tratto del gas, f = posizione lungo il tratto, v = inquadrature in cui compare
+const PARTS = [
+  { t: 'Aspirazione', s: 'i2', f: .35, v: 'auto motore', d: 'L’aria fresca entra dal frontale, passa dal filtro e dalla farfalla e riempie i cilindri attraverso quattro condotti ad arco. La loro lunghezza è scelta perché l’onda di ritorno spinga dentro più aria intorno ai 4500 giri.' },
+  { t: 'Cilindri', v: 'auto motore', d: 'Quattro cilindri da 72 × 84 mm che scoppiano nell’ordine 1-3-4-2, uno ogni mezzo giro. Durante lo scoppio il gas supera i 2300 °C e spinge il pistone verso il basso.' },
+  { t: 'Collettore corto', cfg: 'stock', s: 'p1', f: .82, v: 'auto motore coll', d: 'Quattro condotti di ghisa lunghi 11-17 cm che finiscono quasi subito nello stesso punto. L’impulso di un cilindro disturba quello vicino: è il punto debole dello scarico di serie.' },
+  { t: 'Catalizzatore di serie', cfg: 'stock', s: 'cat', f: .5, v: 'auto motore coll cat', d: 'Nido d’ape in ceramica da 400 celle per pollice quadrato. Stando attaccato al motore si scalda in fretta e pulisce presto i gas, ma frena il flusso.' },
+  { t: 'Flessibile', cfg: 'stock', s: 'line', f: .13, v: 'cat centro sotto', d: 'Il tratto in maglia metallica assorbe i movimenti del motore e protegge il resto della linea.' },
+  { t: 'Silenziatore centrale', cfg: 'stock', s: 'line', f: .46, v: 'auto centro sotto', d: 'Un tubo forato avvolto da lana minerale. Toglie soprattutto le frequenze alte, la parte ruvida del suono.' },
+  { t: 'Zaino di serie', cfg: 'stock', s: 'tc', f: .5, v: 'auto zaino sotto coda', d: 'Tre camere: il gas entra, inverte il senso due volte e poi esce. Ogni inversione smorza le onde sonore, ma costa contropressione.' },
+  { t: 'Terminale', cfg: 'stock', s: 'tail', f: .92, v: 'coda zaino', d: 'Tubo rivolto verso il basso. Qui il gas esce ancora caldo e le sue pulsazioni diventano suono.' },
+  { t: 'Collettore 4-2-1', cfg: 'mod', s: 'p1', f: .62, v: 'auto motore coll', d: 'I cilindri 1-4 e 2-3 viaggiano separati e si uniscono in due passaggi. Ogni impulso, arrivando all’unione, manda indietro un’onda di aspirazione che aiuta a svuotare il cilindro successivo.' },
+  { t: 'Unione dei secondari', cfg: 'mod', s: 'jc', f: .4, v: 'cat', d: 'Due tubi da 44,5 mm confluiscono in uno da 50,8 mm con un cono graduale, per non creare vortici.' },
+  { t: 'Catalizzatore 200 celle', cfg: 'mod', s: 'kat', f: .5, v: 'auto cat', d: 'Lamierino metallico con metà delle celle e canali più larghi: frena il gas circa tre volte meno. È più lontano dal motore, quindi impiega di più a scaldarsi.' },
+  { t: 'Risonatore passante', cfg: 'mod', s: 'mp', f: .315, v: 'auto centro sotto', d: 'Tubo dritto forato da 50,8 mm avvolto in lana basaltica. Il gas non trova ostacoli e le frequenze alte vengono assorbite.' },
+  { t: 'Valvola elettronica', cfg: 'mod', s: 'by', f: .27, v: 'auto zaino coda sotto', d: 'Farfalla da 51 mm mossa da un motorino a 12 V. Chiusa, tutto il gas passa nello zaino. Aperta, più di metà prende la via diretta e il suono cambia del tutto.' },
+  { t: 'Zaino nuovo', cfg: 'mod', s: 'ta', f: .5, v: 'auto zaino sotto', d: 'Stessa posizione dell’originale, tubi interni da 42,4 mm e camera centrale piena di lana. A valvola chiusa tiene il rumore vicino a quello di serie.' },
+  { t: 'Uscita diretta', cfg: 'mod', s: 'by', f: .97, v: 'coda', d: 'Lavora solo a valvola aperta. A valvola chiusa qui il gas è quasi fermo.' },
+  { t: 'Uscita dello zaino', cfg: 'mod', s: 'mt', f: .97, v: 'coda', d: 'Resta sempre in funzione. A valvola aperta porta circa quattro decimi del gas.' },
+];
+function buildTags() {
+  for (const p of PARTS) {
+    const b = p.el = document.createElement('button'), f = p.cfg === 'mod' ? flows.open : flows.stock; b.type = 'button'; b.className = 'tag'; b.textContent = p.t; b.hidden = true; b.onclick = () => card(info === p ? null : p); $('#tags').append(b);
+    if (p.s) { p.j = g => { const z = g.S.find(q => q.id === p.s); return z.o + Math.round(p.f * (z.n - 1)); }; const j = p.j(f); p.p = p.t === 'Valvola elettronica' ? add(core.h.valvePos, [0, 0, .11]) : [f.pos[j * 3], f.pos[j * 3 + 1], f.pos[j * 3 + 2] + f.rad[j]]; }
+    else p.p = [scene.X0, scene.CY[1], scene.deck - .02];
+  }
+  $('#card .x').onclick = () => card(null);
+}
+function card(p) {
+  info = p; $('#card').hidden = !p; $$('.tag').forEach(b => b.classList.toggle('on', !!p && p.el === b));
+  if (p) { $('#card h3').textContent = p.t; $('#card p').textContent = p.d; goal = { yaw: cam.yaw, el: clamp(cam.el, -20, 35), dist: Math.min(cam.dist, 1.25), t: add(p.p, [0, 0, -.06]) }; live(); } dirty = true;
+}
+function live() {
+  if (!info) return; const f = flows[S.split ? (info.cfg === 'mod' ? modKind() : 'stock') : kind()]; let T, p, v;
+  if (info.s) { const j = info.j(f); T = f.v('T', j, S.th); p = f.v('p', j, S.th); v = f.v('u', j, S.th); } else { T = f.cylAt(0, S.th, 1); p = f.cylAt(0, S.th, 0); } p /= 1e5;
+  put('cT', $('#cT'), num(T - 273) + ' °C'); put('cp', $('#cp'), num(p, p > 5 ? 0 : 2) + ' bar'); put('cv', $('#cv'), v === undefined ? 'nel cilindro 1' : num(Math.abs(v)) + ' m/s' + (v < -3 ? ' indietro' : ''));
+}
+function placeTags(C, w, h, x0, cfg) {
+  const box = [], top = S.split ? 150 : 104;
+  for (const p of PARTS) {
+    if (p.cfg && p.cfg !== cfg) { if (!S.split) p.el.hidden = true; continue; } if (!p.cfg && S.split && cfg === 'mod') continue;
+    const on = info === p || (!info && p.v.split(' ').includes(S.view)), q = project(C, p.p, w, h), W = p.w ||= p.el.offsetWidth || 0; let x = q[0], y = q[1] - 26;
+    if (!on || q[2] < .05 || x < 8 || x > w - 8 || q[1] < top || y > h - 70) { p.el.hidden = true; continue; } x = clamp(x, W / 2 + 6, w - W / 2 - 6);
+    for (let k = 0; k < 7; k++) for (const b of box) if (Math.abs(b[0] - x) < (b[2] + W) / 2 + 6 && Math.abs(b[1] - y) < 29) y = b[1] - 30;
+    if (y < top - 20) { p.el.hidden = true; continue; } box.push([x, y, W]); p.el.hidden = false; if (!W) p.w = 0; p.el.style.transform = `translate(${(x0 + x).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; p.el.style.setProperty('--h', Math.max(0, q[1] - y - 14).toFixed(0) + 'px');
+  }
+}
+
+// ---------------------------------------------------------------- ciclo di disegno
+function size() {
+  const b = $('#stage').getBoundingClientRect(), n = S.split ? 2 : 1, d = Math.min(2, devicePixelRatio || 1, Math.sqrt(LEVEL[S.level].px / (b.width * b.height || 1))), W = Math.max(64, Math.floor(b.width * d / n)) * n, H = Math.max(64, Math.floor(b.height * d)), c = $('#gl');
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } size.w = b.width; size.h = b.height; cam.ox = S.split || b.width < 860 ? 0 : .11; cam.oy = S.split ? .06 : b.width < 860 ? .02 : .05; dirty = true;
+}
+function render(dts) {
+  sync();
+  const c = $('#gl'), n = S.split ? 2 : 1, w = c.width / n, h = c.height, C = camera(cam, w, h), Ct = camera(cam, size.w / n, size.h); S.look.car = clamp((cam.dist - 1) / 2.6, .10, 1);
+  active().forEach((k, i) => { const f = flows[k]; f.step(dts, S); S.flow = f; S.cfgN = k === 'stock' ? 1 : 2; R.draw(S, LEVEL[S.level], C, i * w, w, h); placeTags(Ct, size.w / n, size.h, i * size.w / n, k === 'stock' ? 'stock' : 'mod'); });
+}
+let last = 0, tC = 0, tK = 0;
+// Meccanica e suono: tempo reale, indipendente dalla fluidita' del disegno
+function tick() {
+  const now = performance.now(), dt = Math.min(.25, (now - tK) / 1000); tK = now; if (seq) { runSeq(dt); dirty = true; }
+  if (S.auto && !$('#valve').disabled) { const o = S.vt ? (S.load > .45 && S.rpm > 2700) || S.rpm > 3900 : (S.load > .6 && S.rpm > 3000) || S.rpm > 4200; if (o !== !!S.vt) setValve(o); }
+  if (S.valve !== S.vt) { S.valve = S.vt > S.valve ? Math.min(1, S.valve + dt / .55) : Math.max(0, S.valve - dt / .55); dirty = true; if (S.valve === S.vt) refresh(); }
+  if (document.hidden) return; gauges(); const w = [0, 0, 0]; w[['stock', 'closed', 'open'].indexOf(heard())] = 1; snd.update({ rpm: S.rpm, load: S.load, w }); if (opKey.indexOf('|' + Math.round(S.rpm / 8) + '|') < 0) dirty = true;
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (document.hidden || dt <= 0) return;
+  if (S.play && !scrub) { S.th = mod(S.th + S.rate * dt, 720); S.clock += dt * Math.sqrt(S.rate / 60); dirty = true; }
+  if (goal) { const k = 1 - Math.exp(-dt * 6); let far = 0; for (const a of ['yaw', 'el', 'dist']) { const d = goal[a] - cam[a]; cam[a] += d * k; far += Math.abs(d) * (a === 'dist' ? 20 : 1); } goal.t.forEach((g, i) => { const d = g - cam.t[i]; cam.t[i] += d * k; far += Math.abs(d) * 60; }); if (far < .05) goal = null; dirty = true; }
+  if (!dirty) return; dirty = false; render(S.play && !scrub ? S.rate * dt / (6 * Math.max(700, S.rpm)) : 0);
+  if (now - tC > 66) { tC = now; chart(); live(); put('ang', $('#ang'), Math.floor(S.th) % 720 + '°'); put('slow', $('#slow'), `rallentato ${num(Math.max(1, Math.round(6 * S.rpm / S.rate / 10) * 10))}×`); sideTick(); }
+  times.push(dt * 1000); if (times.length > 45) { const m = times.sort((p, q) => p - q)[22]; times = []; window.__ms = m; if (m > 34 && S.level < 2) { S.level++; if (!S.split) Object.values(flows).forEach(f => f.alloc(LEVEL[S.level].q)); size(); } }
+}
+function refresh() { sync(); numbers.k = ''; gauges(); chart(); sideRefresh(); dirty = true; }
+
+// ---------------------------------------------------------------- mouse, dita, tastiera
+function input() {
+  const c = $('#gl'), pts = new Map(); let pinch = null;
+  const pan = (dx, dy) => { const C = camera(cam, size.w / (S.split ? 2 : 1), size.h), k = C.D / C.foc; for (let i = 0; i < 3; i++) cam.t[i] = clamp(cam.t[i] + (-dx * C.r[i] + dy * C.u[i]) * k, [-1, -1.2, -.2][i], [3.6, 1.2, 1.7][i]); };
+  const orbit = (dx, dy) => { cam.yaw -= dx * .32; cam.el = clamp(cam.el + dy * .28, -80, 86); }, zoom = k => cam.dist = clamp(cam.dist * k, .28, 8);
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY, e.button > 0 || e.shiftKey]); pinch = null; goal = null; if (S.split) { S.hear = e.clientX - c.getBoundingClientRect().left < size.w / 2 ? 'stock' : 'mod'; hearMark(); } });
+  c.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (pts.size === 1) p[2] ? pan(dx, dy) : orbit(dx, dy); else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) { zoom(pinch.d / d); pan(m[0] - pinch.m[0], m[1] - pinch.m[1]); } pinch = { d, m }; } dirty = true;
+  });
+  for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, e => { pts.delete(e.pointerId); pinch = null; });
+  c.addEventListener('wheel', e => { e.preventDefault(); goal = null; zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -160, 160) * .0013)); dirty = true; }, { passive: false });
+  c.addEventListener('keydown', e => { const k = { ArrowLeft: [-14, 0], ArrowRight: [14, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (k) { e.preventDefault(); goal = null; e.shiftKey ? pan(-k[0], -k[1]) : orbit(...k); } else if (e.key === '+' || e.key === '=') zoom(.9); else if (e.key === '-') zoom(1.11); dirty = true; });
+  addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || /INPUT/.test(e.target.tagName)) return; if (e.key === ' ' && !/BUTTON|SUMMARY|^A$/.test(e.target.tagName)) { e.preventDefault(); setPlay(!S.play); } else if (e.key === 'v' && !$('#valve').disabled) setValve(!S.vt, true); else if (e.key === 'o') setCfg('stock'); else if (e.key === 'm') setCfg('mod'); });
+  const ch = $('#chart'), at = e => { if (!geo || S.plot === 'c') return; const b = ch.getBoundingClientRect(); S.th = clamp((e.clientX - b.left - geo.L) / (geo.w - geo.L - geo.R) * 720, 0, 719.9); for (const k of active()) flows[k].seeded = false; dirty = true; };
+  ch.addEventListener('pointerdown', e => { ch.setPointerCapture(e.pointerId); scrub = true; at(e); }); ch.addEventListener('pointermove', e => { if (scrub) at(e); }); for (const t of ['pointerup', 'pointercancel']) ch.addEventListener(t, () => scrub = false);
+}
+const RATES = [4, 10, 20, 35, 60, 90, 150, 260, 420];
+function wire() {
+  const pick = (id, f) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.v); };
+  $('#views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-v="${k}">${v[0]}</button>`).join(''); pick('#cfg', setCfg); pick('#field', setField); pick('#views', k => { card(null); go(k); }); pick('#plot', k => { S.plot = k; press('#plot', k); chart(); }); press('#plot', 'p');
+  $('#valve').onclick = () => setValve(!S.vt, true); $('#autov').onclick = () => { S.auto = !S.auto; $('#autov').setAttribute('aria-pressed', S.auto); if (S.auto) say('Valvola automatica: si apre oltre 3000 giri con il gas premuto, o comunque sopra 4200.'); };
+  $('#split').onclick = () => { setSplit(!S.split); if (S.split) say('A sinistra l’originale, a destra il modificato. Tocca un lato per sentirne il suono.'); }; $('#metal').oninput = e => { S.look.metal = smooth(0, 1, e.target.value / 100); dirty = true; };
+  const st = d => { setPlay(false); S.th = mod(Math.round((S.th + d) / 5) * 5, 720); for (const k of active()) flows[k].seeded = false; dirty = true; }; $('#play').onclick = () => setPlay(!S.play); $('#bk').onclick = () => st(-5); $('#fw').onclick = () => st(5); $('#rate').oninput = e => { S.rate = RATES[+e.target.value]; dirty = true; }; S.rate = RATES[+$('#rate').value];
+  const tabs = $$('[role=tab]'); tabs.forEach((t, i) => { t.onclick = () => { tabs.forEach(q => { const on = q === t; q.setAttribute('aria-selected', on); q.tabIndex = on ? 0 : -1; $('#' + q.getAttribute('aria-controls')).hidden = !on; }); sideRefresh(); }; t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const q = tabs[mod(i + d, tabs.length)]; q.focus(); q.click(); } }; });
+}
+async function boot() {
+  let k = 0; const step = m => { $('#load b').style.width = ++k / 7 * 100 + '%'; if (m) $('#lm').textContent = m; return new Promise(r => setTimeout(r, 16)); };
+  try {
+    if (!window.DecompressionStream) throw new Error('vecchio'); R = new Renderer($('#gl')); core = await unpack('core'); await step('Costruisco il motore…'); scene = S.scene = buildScene(core.h); S.items = scene.items; for (const it of scene.items) it.b = R.mesh(fixWinding(it.g)); S.carLines = R.lines(core.h.lines); await step('Riempio lo scarico di gas…');
+    for (const c in SCALE) { const d = new Uint8Array(1024); for (let i = 0; i < 256; i++) d.set([...rampRGB(c, i / 255), 255], i * 4); ramps[c] = R.tex(256, 1, R.gl.RGBA8, R.gl.RGBA, R.gl.UNSIGNED_BYTE, d); } Object.defineProperty(S, 'ramp', { get: () => ramps[S.field] });
+    for (const c of ['stock', 'closed', 'open']) { flows[c] = new Flow(R, core, c, await unpack('flow_' + c), LEVEL[0].q); await step(c === 'closed' ? 'Monto la valvola…' : ''); } snd = new Sound(await unpack('audio'), core.h); await step('Accordo il suono…');
+  } catch (e) {
+    console.error(e); $('#load').classList.add('bad'); $('#lm').textContent = /webgl|float|buffer|shader|link/.test(e.message) ? 'Questo browser non riesce a disegnare la scena 3D. Prova Chrome, Edge o Safari aggiornati, con l’accelerazione grafica attiva.' : /vecchio|dati/.test(e.message) ? 'Non riesco a leggere i dati. Apri la pagina con un browser aggiornato.' : 'Qualcosa ha impedito l’avvio: ' + e.message; return;
+  }
+  buildDeck(); buildTags(); wire(); sideInit(); setField('T'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPlay(false); size(); input(); press('#views', 'auto'); $$('[role=tab]')[0].click(); setCfg('stock');
+  new ResizeObserver(() => { size(); chart(); }).observe($('#stage')); new ResizeObserver(() => { chart(); sideRefresh(); }).observe($('#side')); document.addEventListener('visibilitychange', () => { last = tK = performance.now(); times = []; if (snd.send) snd.send({ g: document.hidden ? 0 : +snd.on }); });
+  $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); $('#load').hidden = false; $('#lm').textContent = 'La scheda grafica ha interrotto il disegno. Ricarica la pagina.'; });
+  if (document.fonts) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); $('#load').hidden = true; window.__ready = true; last = tK = performance.now(); setInterval(tick, 33); requestAnimationFrame(frame);
+}
+// Misura del costo di un fotogramma, per le prove: musaBench(20)
+window.musaSuono = () => { if (!snd.an) return null; const a = new Float32Array(2048); snd.an.getFloatTimeDomainData(a); return { stato: snd.ctx.state, picco: +a.reduce((m, v) => Math.max(m, Math.abs(v)), 0).toFixed(3), giri: Math.round(S.rpm), gas: +S.load.toFixed(2), senti: heard() }; };
+window.musaBench = (n = 12) => { const g = R.gl, px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { S.th = mod(S.th + 1.5, 720); render(1.5 / (6 * S.rpm)); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } const a = (performance.now() - t) / n, u = performance.now(); for (let i = 0; i < n; i++) for (const k of active()) flows[k].step(1.5 / (6 * S.rpm), S); return { fotogramma: +a.toFixed(1), particelle: +((performance.now() - u) / n).toFixed(1), livello: S.level, pixel: $('#gl').width * $('#gl').height }; };
+boot();
+
+})();
+</script>
+</body></html>

@@ -1,0 +1,9 @@
+// Curva a pieno carico di una configurazione: node sim/try.mjs stock 2000,3000 [dx] [JSON motore]
+import { run, pool } from './lib.mjs'; import * as K from './cases.mjs';
+const [, , name = 'stock', list = '4500,5800', dx = '16', eng = '{}', geo = '{}'] = process.argv; const rs = list.split(',').map(Number), t0 = Date.now();
+const out = await pool(rs.map(rpm => () => run(K[name]({ rpm, ...K.wot(rpm), cov: 0, qcov: 0, cycles: 13, keep: 1, dx: +dx, eng: JSON.parse(eng), geo: JSON.parse(geo) }))), 3);
+const at = (r, n, i) => { const q = r.pipes.find(p => p.name === n); return q.o + (i < 0 ? q.n + i : i); };
+console.log('giri  Nm     CV     rend.vol  pmep   MAP    p.pre-cat  p.dopo-cat  p.linea  T.bocca T.precat T.coda  Vmax  massa');
+for (const r of out) { const ve = r.mair / (4 * Math.PI / 4 * .072 ** 2 * .084 * 101325 / 287 / 298), cat = at(r, name === 'stock' ? 'cat' : 'kat', 0), ln = r.pipes.find(p => p.name === (name === 'stock' ? 'line' : 'mp')), tl = r.pipes.find(p => /tail|mt/.test(p.name));
+  console.log(String(r.rpm).padEnd(5), r.torque.toFixed(1).padEnd(6), (r.torque * r.rpm / 9549 * 1.35962).toFixed(1).padEnd(6), ve.toFixed(3).padEnd(9), (r.pmep / 1e5).toFixed(3).padEnd(6), (r.map / 1e5).toFixed(3).padEnd(6), ((r.pm[cat] - 101325) / 100).toFixed(0).padEnd(10), ((r.pm[ln.o] - 101325) / 100).toFixed(0).padEnd(11), ((r.pm[ln.o + ln.n - 1] - 101325) / 100).toFixed(0).padEnd(8), (r.Tm[at(r, 'er2', 4)] - 273).toFixed(0).padEnd(7), (r.Tm[cat] - 273).toFixed(0).padEnd(8), (r.Tm[tl.o + tl.n - 1] - 273).toFixed(0).padEnd(7), Math.max(...r.um.subarray(at(r, 'er1', 0), at(r, 'er4', -1))).toFixed(0).padEnd(5), ((r.mexh / r.mair - 1) * 100).toFixed(2) + '%', 'ultimi cicli', r.tq.slice(-3).map(x => x.toFixed(1)).join(' ')); }
+console.log('tempo', ((Date.now() - t0) / 1000).toFixed(1), 's');
